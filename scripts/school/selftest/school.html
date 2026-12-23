@@ -18,6 +18,14 @@ if (q.get("shot")) {                          // x,y,z,heading,tilt,useDoor,walk
   if (walk) w.simulate({ forward: 1 }, walk, true);
   w.simulate({}, 0.05); w.render();
   if (!q.get("quiet")) res.push("pos " + w.pos() + " " + JSON.stringify(w.info()));
+} else if (q.get("fps")) {                      // 자리마다 한 장 그리는 데 걸린 시간 (GPU 가 끝날 때까지)
+  const gl = document.querySelector("#host canvas").getContext("webgl2"), px = new Uint8Array(4);
+  for (const [n, ...at] of [["로비", 1, -1, 0, -100], ["강당 뒤", 12.9, 2.1, 0, -90], ["강당 앞", 30, 2.1, -1.2, 90], ["1층 복도", -12.6, -1.3, 0, -90], ["2층 복도", -6.4, -1.35, 4.2, -90], ["교실", 15.5, -3.7, 4.2, 118], ["자습실", 17.2, .95, 4.2, -52]]) {
+    w.place(...at, 0);
+    const go = (k) => { for (let i = 0; i < k; i++) { w.render(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } };
+    go(5); const t = performance.now(); go(40); const ms = (performance.now() - t) / 40;
+    res.push(n + " " + ms.toFixed(1) + " ms (" + Math.round(1000 / ms) + " fps) " + JSON.stringify(w.info()));
+  }
 } else window.runSchoolTests(w, res, q.get("part"));
-out.textContent = res.join("\n"); if (!res.length) out.remove(); document.title = "DONE";
+if (q.get("fps")) console.log("FPS " + res.join(" | ")); out.textContent = res.join("\n"); if (!res.length) out.remove(); document.title = "DONE";
 </script>
