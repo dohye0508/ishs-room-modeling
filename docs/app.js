@@ -100,8 +100,8 @@ function startWalk() {
   if (walk) { walk.setActive(true); return; }
   const sp = SPACES[spaceIndex];
   if (sp.poster) walkLayer.appendChild(el("img", { src: sp.poster, alt: "" }));
-  walk = createLobbyWalk(walkLayer, sp.parts || sp.glb, { start: sp.start, label: sp.name, extras: sp.extras, doors: sp.doors });
-  walkLayer.appendChild(el("p", { className: "hint", textContent: sp.doors && sp.doors.length ? "WASD 이동 · 마우스 시선 · 문은 다가가면 열림" : "WASD 이동 · 마우스 시선" }));
+  walk = createLobbyWalk(walkLayer, sp.parts || sp.glb, { start: sp.start, label: sp.name, extras: sp.extras, doors: sp.doors, seam: sp.id === "building" ? 13 : 0 });
+  walkLayer.appendChild(el("p", { className: "hint", textContent: sp.doors && sp.doors.length ? "WASD 이동 · Space 점프 · E 문 열기 · 마우스 시선" : "WASD 이동 · Space 점프 · 마우스 시선" }));
   window.__viewer = Object.assign(window.__viewer || {}, {
     pos: () => walk.pos(), heading: () => walk.heading(), loaded: () => walk.loaded(), feet: () => walk.feet(),
     simulate: (input, seconds) => walk.simulate(input, seconds)

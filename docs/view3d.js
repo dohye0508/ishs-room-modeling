@@ -192,7 +192,9 @@ export function createLobbyWalk(host, url, options) {
   let feet = start[3] || 0;               // height of the floor under the walker
   camera.position.set(start[0], feet + EYE, -start[1]);
   let yaw = THREE.MathUtils.degToRad(start[2] || 0), pitch = 0;   // yaw 0 looks along three -Z (Blender +Y)
-  const down = new THREE.Vector3(0, -1, 0);
+  const down = new THREE.Vector3(0, -1, 0), up = new THREE.Vector3(0, 1, 0);
+  const GRAVITY = 13, JUMP = 3.9;            // about 0.58 m high
+  let vy = 0, grounded = true;
   const solids = [];
   const bounds = new THREE.Box3();
   const ray = new THREE.Raycaster();
@@ -281,7 +283,7 @@ export function createLobbyWalk(host, url, options) {
       const base = Math.atan2(-a.z, a.x);
       pivot.rotation.y = base;
       const glass = d.kind === "glass";
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.01, lh, 0.045),
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(lw + 0.004, lh, 0.045),
         new THREE.MeshBasicMaterial({ color: DOOR_COLOR[d.kind] || DOOR_COLOR.wood, toneMapped: false, transparent: glass, opacity: glass ? 0.45 : 1 }));
       leaf.position.set(lw / 2, lh / 2 + 0.01, 0);
       pivot.add(leaf);
@@ -302,14 +304,41 @@ export function createLobbyWalk(host, url, options) {
                     out: new THREE.Vector3(a.z, 0, -a.x) });        // where the free edge goes for a positive swing
     }
   }
+  // The door the walker could use now: close by, on this floor and roughly ahead.
+  function nearDoor() {
+    let best = null, bestD = 2.3;
+    const fx = -Math.sin(yaw), fz = -Math.cos(yaw);
+    for (const L of leaves) {
+      const dx = L.centre.x - camera.position.x, dz = L.centre.z - camera.position.z, dist = Math.hypot(dx, dz);
+      if (Math.abs(feet - L.sill) > 1.0 || dist >= bestD) continue;
+      if (dist > 0.9 && (dx * fx + dz * fz) / dist < 0.25) continue;
+      best = L; bestD = dist;
+    }
+    return best;
+  }
+  function useDoor() {
+    const near = nearDoor();
+    if (!near) return false;
+    const open = near.target === 0;
+    for (const L of leaves) {
+      if (L.centre !== near.centre) continue;                        // both leaves of a double door share the centre
+      if (open) {
+        const dx = camera.position.x - L.centre.x, dz = camera.position.z - L.centre.z;
+        L.target = (dx * L.out.x + dz * L.out.z > 0 ? -1 : 1) * 1.48;  // swing away from the walker
+        if (L.solid) { L.solid = false; const i = solids.indexOf(L.leaf); if (i >= 0) solids.splice(i, 1); }
+      } else L.target = 0;
+    }
+    return true;
+  }
+  const prompt = document.createElement("button");
+  prompt.type = "button";
+  prompt.className = "hint";
+  prompt.style.cssText = "left:50%;bottom:18%;transform:translateX(-50%);cursor:pointer;display:none;opacity:1";
+  prompt.addEventListener("click", () => { useDoor(); canvas.focus({ preventScroll: true }); });
+  host.appendChild(prompt);
+  let promptText = "";
   function updateDoors(dt) {
     for (const L of leaves) {
-      const dx = camera.position.x - L.centre.x, dz = camera.position.z - L.centre.z;
-      const dist = Math.hypot(dx, dz), level = Math.abs(feet - L.sill) < 1.2;
-      if (level && dist < 1.9 && L.target === 0) {
-        L.target = (dx * L.out.x + dz * L.out.z > 0 ? -1 : 1) * 1.48;   // swing away from the walker
-        if (L.solid) { L.solid = false; const i = solids.indexOf(L.leaf); if (i >= 0) solids.splice(i, 1); }
-      } else if ((!level || dist > 2.8) && L.target !== 0) L.target = 0;
       if (L.angle !== L.target) {
         const step = 2.6 * dt, diff = L.target - L.angle;
         L.angle = Math.abs(diff) <= step ? L.target : L.angle + Math.sign(diff) * step;
@@ -317,6 +346,9 @@ export function createLobbyWalk(host, url, options) {
         if (L.angle === 0 && !L.solid) { L.solid = true; solids.push(L.leaf); }
       }
     }
+    const near = leaves.length ? nearDoor() : null;
+    const text = near ? (near.target === 0 ? "E · 문 열기" : "E · 문 닫기") : "";
+    if (text !== promptText) { promptText = text; prompt.textContent = text; prompt.style.display = text ? "" : "none"; }
   }
 
   parts.forEach((part, i) => {
@@ -343,7 +375,7 @@ export function createLobbyWalk(host, url, options) {
   let drag = null;
   canvas.addEventListener("pointerdown", (e) => {
     canvas.focus({ preventScroll: true });
-    if (locked()) return;
+    if (locked()) { useDoor(); return; }          // a click while looking around uses the door ahead
     drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0, mouse: e.pointerType === "mouse" };
     canvas.setPointerCapture(e.pointerId);
   });
@@ -368,11 +400,12 @@ export function createLobbyWalk(host, url, options) {
 
   // -- move
   const keys = new Set();
-  const MOVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
+  const MOVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight", "Space", "KeyE"];
   let active = true;
   function onKey(e) {
     if (!active || e.altKey || e.ctrlKey || e.metaKey || MOVE_KEYS.indexOf(e.code) < 0) return;
-    if (e.type === "keydown") { keys.add(e.code); if (e.code.indexOf("Arrow") === 0) e.preventDefault(); }
+    if (e.code === "KeyE") { if (e.type === "keydown" && !e.repeat) useDoor(); return; }
+    if (e.type === "keydown") { keys.add(e.code); if (e.code.indexOf("Arrow") === 0 || e.code === "Space") e.preventDefault(); }
     else keys.delete(e.code);
   }
   const clearKeys = () => keys.clear();
@@ -430,12 +463,27 @@ export function createLobbyWalk(host, url, options) {
       if (!moved) { moved = true; host.classList.add("moved"); }
     }
     if (loaded) {
-      // Follow the floor: stairs are climbed a riser at a time, drops are followed down.
       origin.set(camera.position.x, feet + STEP_UP, camera.position.z);
       ray.set(origin, down);
-      ray.far = 4;
+      ray.far = 8;
       const hit = ray.intersectObjects(solids, false)[0];
-      if (hit) feet += (hit.point.y - feet) * Math.min(1, dt * 14);
+      const ground = hit ? hit.point.y : feet;
+      if (grounded) {
+        if (input.jump) { vy = JUMP; grounded = false; }
+        else if (ground < feet - 0.45) { vy = 0; grounded = false; }         // stepped off an edge: fall
+        else feet += (ground - feet) * Math.min(1, dt * 14);                 // stairs: a riser at a time
+      }
+      if (!grounded) {
+        vy -= GRAVITY * dt;
+        let next = feet + vy * dt;
+        if (vy > 0) {                                                        // head against the ceiling
+          origin.set(camera.position.x, feet + EYE, camera.position.z);
+          ray.set(origin, up);
+          ray.far = 0.2 + vy * dt;
+          if (ray.intersectObjects(solids, false).length) { vy = 0; next = feet; }
+        } else if (next <= ground) { next = ground; vy = 0; grounded = true; }
+        feet = next;
+      }
     }
     camera.position.y = feet + EYE;
     camera.rotation.set(pitch, yaw, 0);
@@ -445,7 +493,7 @@ export function createLobbyWalk(host, url, options) {
       forward: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - joy.y,
       strafe: (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0) + joy.x,
       left: keys.has("ArrowLeft"), right: keys.has("ArrowRight"),
-      run: keys.has("ShiftLeft") || keys.has("ShiftRight")
+      run: keys.has("ShiftLeft") || keys.has("ShiftRight"), jump: keys.has("Space")
     };
   }
 
@@ -459,12 +507,35 @@ export function createLobbyWalk(host, url, options) {
     pending() { return pending; },
     // Deterministic stepping for checks: walk with the given input for `seconds`.
     simulate(input, seconds) {
-      const base = { forward: 0, strafe: 0, left: false, right: false, run: false };
+      const base = { forward: 0, strafe: 0, left: false, right: false, run: false, jump: false };
       for (let t = 0; t < seconds; t += 1 / 60) { advance(1 / 60, Object.assign(base, input)); updateDoors(1 / 60); }
       renderer.render(scene, camera);
       return this.pos();
     },
     feet() { return +feet.toFixed(3); },
+    useDoor,
+    leafBox(i) { const b = new THREE.Box3().setFromObject(leaves[i].leaf); return [b.min.toArray().map((v) => +v.toFixed(2)), b.max.toArray().map((v) => +v.toFixed(2)), solids.indexOf(leaves[i].leaf) >= 0, leaves[i].solid]; },
+    doors() { return leaves.map((L) => +L.angle.toFixed(2)); },
+    // Checks: put the walker somewhere (Blender x, y, floor height, heading in degrees) ...
+    place(x, y, z, deg) { camera.position.x = x; camera.position.z = -y; feet = z; vy = 0; grounded = true; yaw = THREE.MathUtils.degToRad(deg || 0); pitch = 0; advance(0, { forward: 0, strafe: 0 }); renderer.render(scene, camera); },
+    // ... and walk towards a point the way a person would: face it, hold forward, open a door in the way.
+    walkTo(x, y, seconds) {
+      const inp = { forward: 1, strafe: 0, left: false, right: false, run: false, jump: false };
+      let stuck = 0;
+      for (let t = 0; t < (seconds || 20); t += 1 / 60) {
+        const dx = x - camera.position.x, dz = -y - camera.position.z, d = Math.hypot(dx, dz);
+        if (d < 0.12) return true;
+        yaw = Math.atan2(-dx, -dz);
+        const px = camera.position.x, pz = camera.position.z;
+        advance(1 / 60, inp); updateDoors(1 / 60);
+        if (Math.hypot(camera.position.x - px, camera.position.z - pz) < 0.004) {
+          stuck += 1;
+          if (stuck === 5) { const n = nearDoor(); if (n && n.target === 0) useDoor(); }
+          if (stuck > 150) return false;
+        } else stuck = 0;
+      }
+      return false;
+    },
     setActive(on) {
       active = on;
       if (on) loop.resume(); else { keys.clear(); if (locked()) document.exitPointerLock(); loop.pause(); }
