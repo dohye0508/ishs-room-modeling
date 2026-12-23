@@ -141,7 +141,9 @@ def export(objs, path):
 def bake_lit(objs, tag):
     """조명·그림자·요철까지 표면에 굽는다(라이트맵). 뷰어는 이 텍스처를 조명 없이 그대로 그린다."""
     scene.cycles.samples = int(ARGS[3]) if len(ARGS) > 3 else 24
-    scene.cycles.use_denoising = True
+    scene.cycles.use_denoising = os.environ.get("BAKE_DENOISE", "1") == "1"
+    scene.render.threads_mode = "FIXED"
+    scene.render.threads = 6
     bk = scene.render.bake
     bk.use_pass_direct = bk.use_pass_indirect = bk.use_pass_diffuse = bk.use_pass_emit = True
     bk.use_pass_transmission = True

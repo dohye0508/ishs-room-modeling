@@ -1,4 +1,4 @@
-// Page behaviour: object grid and detail, lobby stage, tabs. The 3D itself lives in view3d.js.
+// Page behaviour: object grid and detail, walkable spaces, tabs. The 3D itself lives in view3d.js.
 import { createObjectView, createLobbyWalk } from "./view3d.js";
 
 const DATA = window.VIEWER_DATA || { objects: [], lobby: {} };
@@ -59,69 +59,103 @@ $("prev").addEventListener("click", () => openDetail(current - 1));
 $("next").addEventListener("click", () => openDetail(current + 1));
 $("close").addEventListener("click", closeDetail);
 
-// ---- lobby -----------------------------------------------------------------------------------------
-// One stage. The walk-through is created once and kept (the model is large); pictures swap in over it.
-const stage = $("stage"), strip = $("strip");
+// ---- spaces ----------------------------------------------------------------------------------------
+// One stage. A space is walked in 3D; its pictures swap in over the walk. Only one space is loaded at a time.
+const SPACES = [];
+if (lobby.glb) {
+  SPACES.push({ id: "lobby", name: "로비", glb: lobby.glb, poster: lobby.poster, renders: lobby.renders || [],
+                photo: lobby.photo, start: [7.6, 4.6, 0] });
+}
+(window.VIEWER_SPACES || []).forEach((sp) => SPACES.push(sp));
+
+const stage = $("stage"), strip = $("strip"), chips = $("spaces");
 stage.className = "stage frame";
 const walkLayer = el("div", { className: "layer" });
 const pictureLayer = el("div", { className: "layer", hidden: true });
-const picture = el("img", { alt: "로비 장면" });
+const picture = el("img", { alt: "장면" });
 pictureLayer.appendChild(picture);
 stage.append(walkLayer, pictureLayer);
-let walk = null, lobbyIndex = -1;
+let walk = null, spaceIndex = -1, itemIndex = 0, items = [];
 
-const lobbyItems = [];
-if (lobby.glb) lobbyItems.push({ kind: "walk", label: "걸어 보기", thumb: lobby.poster });
-(lobby.renders || []).forEach((r) => lobbyItems.push({ kind: "img", src: r.src }));
-if (lobby.photo) lobbyItems.push({ kind: "img", src: lobby.photo, label: "원본" });
-
-lobbyItems.forEach((item, i) => {
-  const b = el("button", { type: "button", className: "thumb" });
+chips.hidden = SPACES.length < 2;
+SPACES.forEach((sp, i) => {
+  const b = el("button", { type: "button", className: "chip", textContent: sp.name });
   b.setAttribute("aria-pressed", "false");
-  const src = item.kind === "walk" ? item.thumb : item.src;
-  if (src) b.appendChild(el("img", { src, alt: item.label || "장면 " + i, loading: "lazy" }));
-  if (item.label) b.appendChild(el("b", { textContent: item.label }));
-  b.addEventListener("click", () => showLobby(i));
-  strip.appendChild(b);
+  b.addEventListener("click", () => { location.hash = "#lobby/" + sp.id; });
+  chips.appendChild(b);
 });
 
+function dropWalk() {
+  if (walk) walk.destroy();
+  walk = null;
+  walkLayer.textContent = "";
+}
 function startWalk() {
   if (walk) { walk.setActive(true); return; }
-  if (lobby.poster) walkLayer.appendChild(el("img", { src: lobby.poster, alt: "" }));
-  walk = createLobbyWalk(walkLayer, lobby.glb);
+  const sp = SPACES[spaceIndex];
+  if (sp.poster) walkLayer.appendChild(el("img", { src: sp.poster, alt: "" }));
+  walk = createLobbyWalk(walkLayer, sp.glb, { start: sp.start, label: sp.name });
   walkLayer.appendChild(el("p", { className: "hint", textContent: "WASD 이동 · 마우스 시선" }));
   window.__viewer = Object.assign(window.__viewer || {}, {
-    pos: () => walk.pos(), heading: () => walk.heading(), loaded: () => walk.loaded(),
+    pos: () => walk.pos(), heading: () => walk.heading(), loaded: () => walk.loaded(), feet: () => walk.feet(),
     simulate: (input, seconds) => walk.simulate(input, seconds)
   });
 }
-function showLobby(i) {
-  if (!lobbyItems.length) return;
-  lobbyIndex = mod(i, lobbyItems.length);
-  const item = lobbyItems[lobbyIndex];
+function showItem(i) {
+  if (!items.length) return;
+  itemIndex = mod(i, items.length);
+  const item = items[itemIndex];
   const walking = item.kind === "walk";
   walkLayer.hidden = !walking;
   pictureLayer.hidden = walking;
   if (walking) startWalk();
   else { if (walk) walk.setActive(false); picture.src = item.src; }
-  Array.prototype.forEach.call(strip.children, (b, k) => b.setAttribute("aria-pressed", k === lobbyIndex ? "true" : "false"));
+  Array.prototype.forEach.call(strip.children, (b, k) => b.setAttribute("aria-pressed", k === itemIndex ? "true" : "false"));
+}
+function showSpace(i) {
+  if (!SPACES.length) return;
+  i = mod(i, SPACES.length);
+  if (i === spaceIndex) { showItem(itemIndex); return; }
+  dropWalk();
+  spaceIndex = i;
+  const sp = SPACES[i];
+  items = [];
+  if (sp.glb) items.push({ kind: "walk", label: "걸어 보기", thumb: sp.poster });
+  (sp.renders || []).forEach((r) => items.push({ kind: "img", src: r.src }));
+  if (sp.photo) items.push({ kind: "img", src: sp.photo, label: "원본" });
+  strip.textContent = "";
+  items.forEach((item, k) => {
+    const b = el("button", { type: "button", className: "thumb" });
+    b.setAttribute("aria-pressed", "false");
+    const src = item.kind === "walk" ? item.thumb : item.src;
+    if (src) b.appendChild(el("img", { src, alt: item.label || "장면 " + k, loading: "lazy" }));
+    if (item.label) b.appendChild(el("b", { textContent: item.label }));
+    b.addEventListener("click", () => showItem(k));
+    strip.appendChild(b);
+  });
+  Array.prototype.forEach.call(chips.children, (b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false"));
+  showItem(0);
 }
 
 // ---- tabs and keys -----------------------------------------------------------------------------------
 let tab = "";
 function route() {
-  const want = location.hash === "#lobby" ? "lobby" : "objects";
-  if (want === tab) return;
-  tab = want;
-  closeDetail();
-  $("objects").hidden = tab !== "objects";
-  $("lobby").hidden = tab !== "lobby";
-  document.querySelectorAll(".tabs a").forEach((a) => {
-    if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
-  });
-  if (tab === "lobby") showLobby(lobbyIndex < 0 ? 0 : lobbyIndex);
-  else if (walk) walk.setActive(false);
-  window.scrollTo(0, 0);
+  const parts = location.hash.replace(/^#/, "").split("/");
+  const want = parts[0] === "lobby" ? "lobby" : "objects";
+  if (want !== tab) {
+    tab = want;
+    closeDetail();
+    $("objects").hidden = tab !== "objects";
+    $("lobby").hidden = tab !== "lobby";
+    document.querySelectorAll(".tabs a").forEach((a) => {
+      if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    window.scrollTo(0, 0);
+  }
+  if (tab === "lobby") {
+    const k = SPACES.findIndex((sp) => sp.id === parts[1]);
+    showSpace(k >= 0 ? k : Math.max(spaceIndex, 0));
+  } else if (walk) walk.setActive(false);
 }
 window.addEventListener("hashchange", route);
 route();

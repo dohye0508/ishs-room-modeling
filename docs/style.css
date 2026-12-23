@@ -237,6 +237,21 @@ img { display: block; }
 
 #lobby[hidden] { display: none; }
 
+.chips { flex: none; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
+.chips[hidden] { display: none; }
+.chip {
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--muted);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.chip:hover { color: var(--text); border-color: #3a4148; }
+.chip[aria-pressed="true"] { background: var(--text); color: var(--bg); border-color: var(--text); }
 .strip { flex: none; display: flex; gap: 8px; justify-content: center; overflow-x: auto; padding: 2px; }
 
 .thumb {

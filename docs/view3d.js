@@ -159,10 +159,14 @@ export function createObjectView(host, url, kind, onReady) {
 
 // ---- lobby: first-person walk ------------------------------------------------------------------------
 const EYE = 1.55, WALK = 1.6, RUN = 3.2, REACH = 0.35;
-const RAY_HEIGHTS = [0.3, 0.9, 1.45];
+const RAY_HEIGHTS = [0.4, 0.9, 1.45];   // above the feet; the lowest clears a stair riser
+const STEP_UP = 0.24;
 
-export function createLobbyWalk(host, url, onReady) {
-  const renderer = makeRenderer(host, "로비 걸어 보기");
+export function createLobbyWalk(host, url, options) {
+  const opts = typeof options === "function" ? { onReady: options } : (options || {});
+  const onReady = opts.onReady;
+  const start = opts.start || [7.6, 4.6, 0];     // Blender x, y and heading in degrees (0 looks along +Y)
+  const renderer = makeRenderer(host, (opts.label || "로비") + " 걸어 보기");
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
@@ -185,8 +189,10 @@ export function createLobbyWalk(host, url, onReady) {
 
   const camera = new THREE.PerspectiveCamera(72, 4 / 3, 0.05, 120);
   camera.rotation.order = "YXZ";
-  camera.position.set(7.6, EYE, -4.6);
-  let yaw = 0, pitch = 0;                 // yaw 0 looks along three -Z (Blender +Y, the lounge)
+  let feet = start[3] || 0;               // height of the floor under the walker
+  camera.position.set(start[0], feet + EYE, -start[1]);
+  let yaw = THREE.MathUtils.degToRad(start[2] || 0), pitch = 0;   // yaw 0 looks along three -Z (Blender +Y)
+  const down = new THREE.Vector3(0, -1, 0);
   const solids = [];
   const bounds = new THREE.Box3();
   const ray = new THREE.Raycaster();
@@ -308,7 +314,7 @@ export function createLobbyWalk(host, url, onReady) {
     dirv.set(dx, 0, dz).normalize();
     ray.far = reach;
     for (const h of RAY_HEIGHTS) {
-      origin.set(camera.position.x, h, camera.position.z);
+      origin.set(camera.position.x, feet + h, camera.position.z);
       ray.set(origin, dirv);
       if (ray.intersectObjects(solids, false).length) return true;
     }
@@ -331,7 +337,15 @@ export function createLobbyWalk(host, url, onReady) {
       camera.position.z = THREE.MathUtils.clamp(camera.position.z, bounds.min.z + REACH, bounds.max.z - REACH);
       if (!moved) { moved = true; host.classList.add("moved"); }
     }
-    camera.position.y = EYE;
+    if (loaded) {
+      // Follow the floor: stairs are climbed a riser at a time, drops are followed down.
+      origin.set(camera.position.x, feet + STEP_UP, camera.position.z);
+      ray.set(origin, down);
+      ray.far = 4;
+      const hit = ray.intersectObjects(solids, false)[0];
+      if (hit) feet += (hit.point.y - feet) * Math.min(1, dt * 14);
+    }
+    camera.position.y = feet + EYE;
     camera.rotation.set(pitch, yaw, 0);
   }
   function currentInput() {
@@ -357,6 +371,7 @@ export function createLobbyWalk(host, url, onReady) {
       renderer.render(scene, camera);
       return this.pos();
     },
+    feet() { return +feet.toFixed(3); },
     setActive(on) {
       active = on;
       if (on) loop.resume(); else { keys.clear(); if (locked()) document.exitPointerLock(); loop.pause(); }

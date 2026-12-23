@@ -16,7 +16,7 @@
   </a>
   <nav class="tabs" aria-label="보기">
     <a href="#objects" data-tab="objects">오브젝트</a>
-    <a href="#lobby" data-tab="lobby">로비</a>
+    <a href="#lobby" data-tab="lobby">공간</a>
   </nav>
 </header>
 
@@ -25,6 +25,7 @@
 </main>
 
 <main id="lobby" class="view" hidden>
+  <div id="spaces" class="chips" role="group" aria-label="공간"></div>
   <div id="stage" class="stage"></div>
   <div id="strip" class="strip"></div>
 </main>
@@ -52,6 +53,7 @@
 
 <script src="catalog.js"></script>
 <script src="data.js"></script>
+<script src="spaces.js"></script>
 <script type="importmap">
 { "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/jsm/" } }
 </script>

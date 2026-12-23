@@ -1,0 +1,13 @@
+def build(k):
+    s = k.asm("Room")
+    k.tx(k.box(s, "floor", (6, 4, 0.05), (3, 2, -0.05), col="#dcdad2", rough=0.2, **k.PL), "terrazzo")
+    k.wall(s, "W_south", (0, 0), (6, 0), band=(1.1, "#a8d84a"), openings=[(1.5, 0.9, 0, 2.1), (4.2, 1.6, 0.9, 2.0)])
+    k.wall(s, "W_east", (6, 0), (6, 4), col="#cfeee4")
+    k.wall(s, "W_north", (6, 4), (0, 4), band=(1.1, "#7cc8ea"))
+    c = k.asm("Ceiling")
+    k.tx(k.box(c, "slab", (6, 4, 0.04), (3, 2, k.H), col="#f1f0ec", rough=0.9, **k.PL), "ceiling_tile")
+    a = k.place(k.asm("LED", c), (3, 2, k.H)); k.led_bar(a)
+    a = k.place(k.asm("Door", s), (6, 2, 0), -90); k.padded_door(a)
+    k.area("L1", (3, 2, k.H - 0.1), 80)
+    k.camera("Cam_Overview", (-3, -5, 7), (3, 2, 0.5), 28)
+    k.camera("Cam_In", (1, 3, 1.55), (5, 1, 1.2), 16)
