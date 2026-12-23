@@ -669,6 +669,10 @@ camera("Cam_Lounge_Close", (7.6, 7.6, 1.4), (9.6, 10.4, 0.6), 20)
 scene.camera = CAMS["Cam_Lounge"]
 scene.render.resolution_x, scene.render.resolution_y = 1600, 1000
 scene.view_settings.view_transform = "Standard"
+# 실내만 남긴다: 유리 너머 외부(중정)는 지운다
+for o in [o for o in scene.objects if "courtyard" in o.name.lower()
+          or any("courtyard" in p.name.lower() for p in [o.parent, getattr(o.parent, "parent", None)] if p)]:
+    bpy.data.objects.remove(o, do_unlink=True)
 blend = OUT / "lobby.blend"
 bpy.ops.wm.save_as_mainfile(filepath=str(blend))
 print("SAVED", blend)
