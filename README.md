@@ -1,21 +1,24 @@
-# 과제연구실·로비 모델링
+# ISHS EX-CAD 모델링 뷰어
 
-사진을 보고 [EX-CAD](https://github.com/sungsichan12-sys/EX-CAD)(Blender 5.2.1 기반)로 만든 3D 모델과 확인용 뷰어입니다.
+사진과 360° 영상을 보고 [EX-CAD](https://github.com/sungsichan12-sys/EX-CAD)(Blender 5.2.1 기반)로 만든 3D 모델과 확인용 뷰어입니다.
 
 **뷰어: https://dohye0508.github.io/ishs-room-modeling/**
 
-- `docs/` — 확인용 뷰어 (GitHub Pages). 브라우저 실시간 3D: 오브젝트 23종 자유 회전 + 원본 사진 비교, 로비 1인칭 걸어 보기
-- `models/` — `.blend`, `.glb` (오브젝트별 GLB는 `models/objects/`)
-- `scripts/` — 모델 생성 스크립트 (`build_scene.py`, `build_lobby.py`, `textures.py`, `phototex.py`), 뷰어 자산 생성 `make_viewer.ps1`
+- **공간**: 로비 · 강당 · 1층 복도 · 계단 · 2층 복도가 한 건물로 이어져 있습니다. 걸어 다니고, 계단을 오르고, 뛰고, 문을 여닫을 수 있습니다.
+  - WASD 이동 · Shift 달리기 · Space 점프 · E 문 열기 · 화면을 끌어 둘러보기 (휴대폰: 왼쪽 스틱, 점프 버튼)
+- **오브젝트**: 23종 자유 회전 + 원본 사진 비교
 
-## 다시 만들기
+## 폴더
 
-```
-blender -b --factory-startup --python scripts/build_scene.py -- <EX-CAD 경로> <출력 폴더> [catalog]
-blender -b --factory-startup --python scripts/build_lobby.py -- <EX-CAD 경로>
-```
+- `docs/` 뷰어 (GitHub Pages)
+- `models/` `.blend`, `.glb` (건물은 `models/school/`, 오브젝트는 `models/objects/`)
+- `scripts/` 모델 생성 스크립트. 건물은 `scripts/school/`
 
-## 참고
+## 건물 다시 만들기 (`scripts/school/`)
 
-- 치수는 사진 기반 추정값입니다.
-- `.glb`에는 절차적 질감을 이미지로 구워 넣었습니다(`scripts/bake_glb.py`). 거칠기·요철은 `.blend`에만 있습니다.
+1. `run_school.sh` 구역별 모델을 만들어 하나로 합칩니다 (`school.py`, `join_school.py`).
+2. `pattern_tex.py` 바닥·천장·나무 같은 반복 무늬를 만듭니다.
+3. `bake_school.sh 2048 48` 조명을 계산하고 잡음을 지워 뷰어 자산으로 내보냅니다.
+4. `selftest/shot.sh test 0` 문·계단·점프·벽 충돌을 브라우저에서 검사합니다.
+
+치수는 사진과 영상에서 잰 추정값입니다.

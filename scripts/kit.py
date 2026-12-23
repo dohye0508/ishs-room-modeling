@@ -104,8 +104,12 @@ def part(a, name, shapes, depth, loc=(0, 0, 0), plane="XY", fillet=0, edges="SHA
     sketches.update(extra_sketches or {})
     feats.extend(extra)
     recipe = {"version": 1, "sketches": sketches, "features": feats}
-    if len(shapes) > 1:
-        try:  # 겹치는 도형은 한 스케치에 둘 수 없으므로 도형별 ADD 피처로 나눈다
+    if len(shapes) > 1 and not all(q["type"] == "LINE" for q in shapes):
+        # 겹치는 도형은 한 스케치에 둘 수 없으므로 도형별 ADD 피처로 나눈다 (먼저 한 번에 시도)
+        try:
+            if not fillet:
+                run("feature_tree", name=name, recipe=recipe)
+                return _dress(bpy.data.objects[name], a, loc, rot, mat)
             run("feature_tree", name=name, recipe=recipe)
             bpy.data.objects.remove(bpy.data.objects[name], do_unlink=True)
         except RuntimeError as exc:
@@ -127,7 +131,10 @@ def part(a, name, shapes, depth, loc=(0, 0, 0), plane="XY", fillet=0, edges="SHA
             run("feature_tree", name=name, recipe=recipe)
     else:
         run("feature_tree", name=name, recipe=recipe)
-    o = bpy.data.objects[name]
+    return _dress(bpy.data.objects[name], a, loc, rot, mat)
+
+
+def _dress(o, a, loc, rot, mat):
     o.location = loc
     if rot:
         o.rotation_euler = tuple(math.radians(v) for v in rot)

@@ -1,5 +1,6 @@
 // Page behaviour: object grid and detail, walkable spaces, tabs. The 3D itself lives in view3d.js.
 import { createObjectView, createLobbyWalk } from "./view3d.js";
+import { createSchoolWalk } from "./school.js";
 
 const DATA = window.VIEWER_DATA || { objects: [], lobby: {} };
 const NAMES = window.VIEWER_CATALOG || {};
@@ -60,19 +61,11 @@ $("next").addEventListener("click", () => openDetail(current + 1));
 $("close").addEventListener("click", closeDetail);
 
 // ---- spaces ----------------------------------------------------------------------------------------
-// One stage. A space is walked in 3D; its pictures swap in over the walk. Only one space is loaded at a time.
+// One stage. The joined building comes first: its places (lobby, auditorium, ...) are spots in one walk, so choosing
+// one only moves the walker. The other spaces are separate models; only one is loaded at a time.
 const SPACES = [];
-if (lobby.glb) {
-  SPACES.push({ id: "lobby", name: "로비", glb: lobby.glb, poster: lobby.poster, renders: lobby.renders || [],
-                photo: lobby.photo, start: [7.6, 4.6, 0] });
-}
+((window.VIEWER_BUILDING || {}).spots || []).forEach((sp) => SPACES.push(Object.assign({ school: true }, sp)));
 (window.VIEWER_SPACES || []).forEach((sp) => SPACES.push(sp));
-// The whole building: every space placed in one frame and joined by doors and stairs. It comes first.
-const building = window.VIEWER_BUILDING;
-if (building && building.parts && building.parts.length) {
-  SPACES.unshift({ id: "building", name: "건물 전체", parts: building.parts, extras: building.extras, doors: building.doors,
-                   poster: building.poster || lobby.poster, renders: building.renders || [], start: building.start });
-}
 
 const stage = $("stage"), strip = $("strip"), chips = $("spaces");
 stage.className = "stage frame";
@@ -97,11 +90,11 @@ function dropWalk() {
   walkLayer.textContent = "";
 }
 function startWalk() {
-  if (walk) { walk.setActive(true); return; }
   const sp = SPACES[spaceIndex];
+  if (walk) { walk.setActive(true); return; }
   if (sp.poster) walkLayer.appendChild(el("img", { src: sp.poster, alt: "" }));
-  walk = createLobbyWalk(walkLayer, sp.parts || sp.glb, { start: sp.start, label: sp.name, extras: sp.extras, doors: sp.doors, seam: sp.id === "building" ? 13 : 0 });
-  walkLayer.appendChild(el("p", { className: "hint", textContent: sp.doors && sp.doors.length ? "WASD 이동 · Space 점프 · E 문 열기 · 마우스 시선" : "WASD 이동 · Space 점프 · 마우스 시선" }));
+  walk = sp.school ? createSchoolWalk(walkLayer, "assets/", { start: sp.at }) : createLobbyWalk(walkLayer, sp.glb, { start: sp.start, label: sp.name });
+  walkLayer.appendChild(el("p", { className: "hint", textContent: sp.school ? "WASD 이동 · Shift 달리기 · Space 점프 · E 문 열기 · 화면을 누르고 끌어 둘러보기" : "WASD 이동 · Space 점프 · 화면을 끌어 둘러보기" }));
   window.__viewer = Object.assign(window.__viewer || {}, {
     pos: () => walk.pos(), heading: () => walk.heading(), loaded: () => walk.loaded(), feet: () => walk.feet(),
     simulate: (input, seconds) => walk.simulate(input, seconds)
@@ -122,11 +115,11 @@ function showSpace(i) {
   if (!SPACES.length) return;
   i = mod(i, SPACES.length);
   if (i === spaceIndex) { showItem(itemIndex); return; }
-  dropWalk();
+  const sp = SPACES[i], here = spaceIndex >= 0 && SPACES[spaceIndex].school && sp.school;   // still inside the building
+  if (here && walk) walk.place(...sp.at); else dropWalk();
   spaceIndex = i;
-  const sp = SPACES[i];
   items = [];
-  if (sp.glb || sp.parts) items.push({ kind: "walk", label: "걸어 보기", thumb: sp.poster });
+  if (sp.glb || sp.school) items.push({ kind: "walk", label: "걸어 보기", thumb: sp.poster });
   (sp.renders || []).forEach((r) => items.push({ kind: "img", src: r.src }));
   if (sp.photo) items.push({ kind: "img", src: sp.photo, label: "원본" });
   strip.textContent = "";
@@ -139,6 +132,7 @@ function showSpace(i) {
     b.addEventListener("click", () => showItem(k));
     strip.appendChild(b);
   });
+  strip.hidden = items.length < 2;
   Array.prototype.forEach.call(chips.children, (b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false"));
   showItem(0);
 }

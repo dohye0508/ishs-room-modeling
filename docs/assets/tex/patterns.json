@@ -1,0 +1,180 @@
+{
+ "floor": {
+  "file": "floor.jpg",
+  "size": 1.46,
+  "colored": true,
+  "mean": [
+   0.5985,
+   0.5446,
+   0.4664
+  ]
+ },
+ "dark": {
+  "file": "dark.jpg",
+  "size": 1.46,
+  "colored": true,
+  "mean": [
+   0.1998,
+   0.1999,
+   0.1998
+  ]
+ },
+ "stair": {
+  "file": "stair.jpg",
+  "size": 1.1,
+  "colored": true,
+  "mean": [
+   0.498,
+   0.4632,
+   0.3982
+  ]
+ },
+ "ceil": {
+  "file": "ceil.jpg",
+  "size": 1.2,
+  "colored": true,
+  "mean": [
+   0.7992,
+   0.8066,
+   0.768
+  ]
+ },
+ "paint": {
+  "file": "paint.jpg",
+  "size": 1.6,
+  "colored": false,
+  "mean": [
+   0.7096,
+   0.7096,
+   0.7096
+  ]
+ },
+ "wood": {
+  "file": "wood.jpg",
+  "size": 1.0,
+  "colored": false,
+  "mean": [
+   0.7137,
+   0.7137,
+   0.7137
+  ]
+ },
+ "metal": {
+  "file": "metal.jpg",
+  "size": 0.8,
+  "colored": false,
+  "mean": [
+   0.7122,
+   0.7122,
+   0.7122
+  ]
+ },
+ "fabric": {
+  "file": "fabric.jpg",
+  "size": 0.32,
+  "colored": false,
+  "mean": [
+   0.6086,
+   0.6086,
+   0.6086
+  ]
+ },
+ "leather": {
+  "file": "leather.jpg",
+  "size": 0.45,
+  "colored": false,
+  "mean": [
+   0.6754,
+   0.6754,
+   0.6754
+  ]
+ },
+ "stone": {
+  "file": "stone.jpg",
+  "size": 1.6,
+  "colored": true,
+  "mean": [
+   0.799,
+   0.7997,
+   0.7995
+  ]
+ },
+ "granite": {
+  "file": "granite.jpg",
+  "size": 0.7,
+  "colored": true,
+  "mean": [
+   0.0265,
+   0.0257,
+   0.0308
+  ]
+ },
+ "vinyl": {
+  "file": "vinyl.jpg",
+  "size": 0.9,
+  "colored": false,
+  "mean": [
+   0.7131,
+   0.7131,
+   0.7131
+  ]
+ },
+ "frost": {
+  "file": "frost.jpg",
+  "size": 1.0,
+  "colored": false,
+  "mean": [
+   0.7891,
+   0.7891,
+   0.7891
+  ]
+ },
+ "tactile": {
+  "file": "tactile.jpg",
+  "size": 0.3,
+  "colored": false,
+  "mean": [
+   0.7281,
+   0.7281,
+   0.7281
+  ]
+ },
+ "paper": {
+  "file": "paper.jpg",
+  "size": 0.34,
+  "colored": false,
+  "mean": [
+   0.7204,
+   0.7204,
+   0.7204
+  ]
+ },
+ "poster": {
+  "file": "poster.jpg",
+  "image": true,
+  "mean": [
+   0.6277,
+   0.7012,
+   0.6513
+  ]
+ },
+ "exit": {
+  "file": "exit.png",
+  "image": true,
+  "glow": true,
+  "mean": [
+   0.2917,
+   0.5877,
+   0.4281
+  ]
+ },
+ "info": {
+  "file": "info.jpg",
+  "image": true,
+  "mean": [
+   0.1783,
+   0.1774,
+   0.1662
+  ]
+ }
+}

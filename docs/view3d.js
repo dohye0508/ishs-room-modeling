@@ -7,7 +7,7 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 
 const loader = new GLTFLoader();
 
-function makeRenderer(host, label) {
+export function makeRenderer(host, label) {
   const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -38,7 +38,7 @@ function disposeScene(root) {
 }
 
 // Keeps the drawing buffer matched to the host box and runs `frame(dt)` only while the canvas is on screen.
-function runLoop(host, renderer, camera, frame) {
+export function runLoop(host, renderer, camera, frame) {
   let raf = 0, last = 0, alive = true, paused = false, onScreen = true;
   function resize() {
     const w = host.clientWidth, h = host.clientHeight;

@@ -1,0 +1,34 @@
+"""조명 그림의 잡음을 블렌더의 OIDN 으로 지운다: blender -b --factory-startup --python lm_oidn.py -- <폴더> 구역...  -> <구역>_dn.npy"""
+import sys, time
+from pathlib import Path
+import bpy
+import numpy as np
+A = sys.argv[sys.argv.index("--") + 1:]
+D = Path(__file__).parent / A[0]
+sc = bpy.context.scene
+for o in list(bpy.data.objects):
+    if o.type != "CAMERA":
+        bpy.data.objects.remove(o, do_unlink=True)
+sc.render.engine = "BLENDER_WORKBENCH"
+sc.render.resolution_percentage = 100
+sc.view_settings.view_transform = "Raw"
+s = sc.render.image_settings; s.file_format, s.color_depth, s.color_mode = "OPEN_EXR", "32", "RGB"
+t = bpy.data.node_groups.new("dn", "CompositorNodeTree")
+t.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
+im, dn, out = t.nodes.new("CompositorNodeImage"), t.nodes.new("CompositorNodeDenoise"), t.nodes.new("NodeGroupOutput")
+t.links.new(im.outputs[0], dn.inputs[0]); t.links.new(dn.outputs[0], out.inputs[0])
+sc.compositing_node_group = t; sc.render.use_compositing = True
+for z in A[1:]:
+    t0 = time.time()
+    a = np.load(D / f"{z}_fill.npy"); n = a.shape[0]
+    g = bpy.data.images.new(z, n, n, float_buffer=True, alpha=False, is_data=True)
+    g.pixels.foreach_set(np.concatenate([a, np.ones((n, n, 1), np.float32)], 2).ravel()); g.update()
+    im.image = g
+    sc.render.resolution_x = sc.render.resolution_y = n
+    sc.render.filepath = str(D / f"{z}_dn.exr")
+    bpy.ops.render.render(write_still=True)
+    r = bpy.data.images.load(str(D / f"{z}_dn.exr")); r.colorspace_settings.name = "Non-Color"
+    b = np.empty(n * n * 4, np.float32); r.pixels.foreach_get(b)
+    b = b.reshape(n, n, 4)[..., :3]
+    np.save(D / f"{z}_dn.npy", b.astype(np.float16))
+    print("OIDN", z, "mean", a.mean().round(4), "->", b.mean().round(4), "sec", round(time.time() - t0, 1), flush=True)

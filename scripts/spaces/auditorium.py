@@ -40,7 +40,8 @@ def build(k):
     k.tx(k.box(s, "floor", (W, D, 0.05), (W / 2, D / 2, -0.05), col=FLOOR, rough=0.5, **k.PL), "vinyl")
     for n in range(1, NROWS - FLAT_ROWS + 1):
         y0 = ROW0 - 0.1 + PITCH * (n + FLAT_ROWS - 1)
-        k.tx(k.box(s, "tier", (W - 0.15, D - y0, RISE), (W / 2, (y0 + D) / 2, RISE * (n - 1)),
+        y1 = D if n == NROWS - FLAT_ROWS else y0 + PITCH + 0.02          # 뒤쪽은 윗단에 가려지므로 한 단 깊이만
+        k.tx(k.box(s, "tier", (W - 0.15, y1 - y0, RISE), (W / 2, (y0 + y1) / 2, RISE * (n - 1)),
                    col=FLOOR, rough=0.5, **k.PL), "vinyl")
         k.box(s, "nosing", (W - 0.15, 0.04, 0.012), (W / 2, y0 + 0.02, RISE * n), col="#9aa0a8", **k.METAL)
     # 벽
@@ -66,8 +67,9 @@ def build(k):
     # 무대
     k.tx(k.box(s, "stage", (14.0, 3.9, 0.6), (W / 2, 0.075 + 1.95, 0), col=STAGE, rough=0.35, fin="WOOD"), "wood")
     k.box(s, "stage_edge", (14.04, 0.05, 0.08), (W / 2, 4.0, 0.53), col="#a9814f", rough=0.4, fin="WOOD")
-    for sx in (2.2, 17.8):
-        k.tx(k.box(s, "stage_step", (1.6, 1.2, 0.3), (sx, 3.0, 0), col=STAGE, rough=0.35, fin="WOOD"), "wood")
+    for sx, d in ((3.0, -1), (17.0, 1)):                      # 옆에서 오르는 두 단
+        for w, h in ((0.8, 0.2), (0.4, 0.4)):
+            k.tx(k.box(s, "stage_step", (w, 1.2, h - (0.2 if h > .3 else 0)), (sx + d * w / 2, 3.0, 0.2 if h > .3 else 0), col=STAGE, rough=0.35, fin="WOOD"), "wood")
     k.box(s, "beam", (W - 0.15, 0.35, 0.8), (W / 2, 4.1, CH - 0.8), col="#20232b", rough=0.6, **k.PL)
     k.box(s, "led_band", (9.0, 0.03, 0.5), (W / 2, 4.29, CH - 0.68), col="#2a8cf0", emit=2.5, **k.PL)
     f = k.place(k.asm("Front", s), (W / 2, 0.075, 0), 180)
