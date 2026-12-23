@@ -263,6 +263,7 @@ export function createLobbyWalk(host, url, options) {
       const holder = new THREE.Group();
       holder.position.set(t[0], t[2], -t[1]);
       holder.rotation.y = THREE.MathUtils.degToRad(part.rot || 0);
+      if (part.s) holder.scale.set(part.s[0], part.s[2], part.s[1]);   // Blender x, y, z
       holder.add(gltf.scene);
       adopt(holder);
       pending -= 1;

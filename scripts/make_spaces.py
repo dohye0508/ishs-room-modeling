@@ -48,17 +48,18 @@ for zone in ("F1", "AV", "ST", "F2", "F3"):
 # 방 안 가구: 따로 만든 공간에서 가구만 구운 GLB(out_3d_furn)를 평면의 방 자리에 놓는다 (회전°, x, y, z)
 S = 2.45
 F2 = 1.71 * S
-FURN = [("classroom", 180, d2 * S + 0.8, 11.8, F2) for d2 in (1.34, 4.83, 8.30, 12.0)]      # 3-1 ~ 3-4: 복도 끝 쪽 문에 맞춤
-FURN += [("studyhall", 0, 5.53 * S - 0.85, -0.56 * -S - 9.08, F2)]                          # 큰 자습실: 계단 쪽 문에 맞춤
+ROOMS_2F = [(-1.97, 1.68), (1.68, 5.17), (5.17, 8.70), (8.70, 12.41)]          # 3-1 ~ 3-4 의 x 범위(참고 단위)
+FURN = [("classroom", 180, x1 * S - 0.1, 11.8, F2, [((x1 - x0) * S - 0.2) / 9.0, 1, 1]) for x0, x1 in ROOMS_2F]
+FURN += [("studyhall", 0, 5.21 * S + 0.1, 0.56 * S - 9.08, F2, None)]                       # 큰 자습실
 if parts:
-    for sid, rot, tx, ty, tz in FURN:
+    for sid, rot, tx, ty, tz, sc in FURN:
         glb = ROOT / "out_3d_furn" / f"{sid}.glb"
         if not glb.exists():
             continue
         dst = assets / "3d" / f"furn_{sid}.glb"
         if not dst.exists() or dst.stat().st_mtime < glb.stat().st_mtime:
             subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst)], check=True)
-        parts.append({"id": "furn_" + sid, "url": f"assets/3d/{dst.name}", "rot": rot, "t": [round(tx, 3), round(ty, 3), round(tz, 3)]})
+        parts.append({"id": "furn_" + sid, "url": f"assets/3d/{dst.name}", "rot": rot, "t": [round(tx, 3), round(ty, 3), round(tz, 3)], **({"s": [round(v, 4) for v in sc]} if sc else {})})
 for png in sorted((ROOT / "out_building").glob("Cam_*.png")):
     dst = assets / "scene" / f"building_{png.stem}.jpg"
     if not dst.exists() or dst.stat().st_mtime < png.stat().st_mtime:
