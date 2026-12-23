@@ -2,81 +2,53 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>EX-CAD 모델링 확인 뷰어</title>
-<meta name="claude:search" content="사진을 보고 EX-CAD와 Blender로 만든 3D 모델을 원본 사진과 나란히 확인하는 뷰어. 교실 소품 23종을 카드로 고르고 드래그해 돌려 보며, 과제연구실과 로비 장면 렌더를 갤러리로 넘겨 본다. 어두운 회색 바탕의 모델 검수용 갤러리, 턴테이블 뷰어, 사진 대조 보고 페이지.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ISHS EX-CAD 모델링 뷰어</title>
+<meta name="claude:search" content="EX-CAD로 만든 3D 모델을 확인하는 뷰어. 오브젝트 카드를 눌러 모델을 상하좌우로 돌려 보며 원본 사진과 비교하고, 로비 장면을 둘러본다. 어두운 배경의 갤러리형 페이지.">
+<link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <header class="top">
-  <div class="top-text">
-    <h1>EX-CAD 모델링 확인 뷰어</h1>
-    <p class="lede">사진을 보고 만든 3D 모델을 원본과 나란히 확인합니다.</p>
-  </div>
-  <nav class="tabs" role="tablist" aria-label="보기 선택">
-    <button type="button" role="tab" id="tab-objects" data-tab="objects" aria-controls="panel-objects">오브젝트</button>
-    <button type="button" role="tab" id="tab-room" data-tab="room" aria-controls="panel-room">과제연구실</button>
-    <button type="button" role="tab" id="tab-lobby" data-tab="lobby" aria-controls="panel-lobby">로비</button>
+  <a class="brand" href="#objects">
+    <img src="assets/logo.png" alt="" width="40" height="40">
+    <h1><span>ISHS</span> EX-CAD 모델링 뷰어</h1>
+  </a>
+  <nav class="tabs" aria-label="보기">
+    <a href="#objects" data-tab="objects">오브젝트</a>
+    <a href="#lobby" data-tab="lobby">로비</a>
   </nav>
 </header>
 
-<main>
-  <section id="panel-objects" class="panel" role="tabpanel" aria-labelledby="tab-objects">
-    <article id="detail" class="detail" hidden>
-      <div class="detail-head">
-        <button type="button" id="detail-close" class="ghost">목록으로</button>
-        <div class="detail-title">
-          <h2 id="detail-name"></h2>
-          <p id="detail-dims" class="dims"></p>
-        </div>
-        <div class="stepper">
-          <button type="button" id="detail-prev" class="ghost">이전</button>
-          <span id="detail-count" class="count"></span>
-          <button type="button" id="detail-next" class="ghost">다음</button>
-        </div>
-      </div>
-      <div class="compare">
-        <figure class="pane">
-          <figcaption>모델</figcaption>
-          <div id="detail-spin" class="stage"></div>
-          <input type="range" id="detail-slider" class="slider" min="0" max="11" value="0" aria-label="회전 각도">
-          <p id="detail-status" class="status"></p>
-        </figure>
-        <figure class="pane">
-          <figcaption>원본 사진</figcaption>
-          <div class="stage photo"><img id="detail-ref" alt=""></div>
-          <p id="detail-ref-note" class="status"></p>
-        </figure>
-      </div>
-    </article>
-    <p id="objects-summary" class="summary"></p>
-    <div id="grid" class="grid"></div>
-  </section>
-
-  <section id="panel-room" class="panel" role="tabpanel" aria-labelledby="tab-room" hidden>
-    <p class="summary">오브젝트를 한 방과 복도에 배치한 장면입니다.</p>
-    <div id="room-gallery" class="gallery"></div>
-  </section>
-
-  <section id="panel-lobby" class="panel" role="tabpanel" aria-labelledby="tab-lobby" hidden>
-    <figure id="lobby-photo" class="wide" hidden>
-      <figcaption>원본 360 사진</figcaption>
-      <div class="pano"><img id="lobby-photo-img" alt="로비를 찍은 360도 원본 사진"></div>
-    </figure>
-    <figure id="lobby-look" class="pane look" hidden>
-      <figcaption>모델 안에서 둘러보기</figcaption>
-      <div id="lobby-spin" class="stage"></div>
-      <input type="range" id="lobby-slider" class="slider" min="0" max="11" value="0" aria-label="둘러보는 방향">
-      <p id="lobby-status" class="status"></p>
-    </figure>
-    <h2 class="section-title">장면 렌더</h2>
-    <div id="lobby-gallery" class="gallery"></div>
-  </section>
+<main id="objects" class="view">
+  <div id="grid" class="grid"></div>
 </main>
 
-<footer class="foot">
-  <p>EX-CAD(Blender 5.2.1)로 생성 · 치수는 사진 기반 추정<span id="generated"></span></p>
-</footer>
+<main id="lobby" class="view" hidden>
+  <div id="stage" class="stage"></div>
+  <div id="strip" class="strip"></div>
+</main>
+
+<div id="detail" class="detail" hidden role="dialog" aria-modal="true" aria-labelledby="detail-name">
+  <div class="detail-bar">
+    <h2 id="detail-name"></h2>
+    <div class="detail-nav">
+      <button type="button" id="prev" aria-label="이전">‹</button>
+      <button type="button" id="next" aria-label="다음">›</button>
+      <button type="button" id="close" aria-label="닫기">✕</button>
+    </div>
+  </div>
+  <div class="detail-body">
+    <figure class="pane">
+      <figcaption>모델</figcaption>
+      <div id="model" class="frame"></div>
+    </figure>
+    <figure class="pane" id="ref-pane">
+      <figcaption>원본 사진</figcaption>
+      <div class="frame"><img id="ref" alt="원본 사진"></div>
+    </figure>
+  </div>
+</div>
 
 <script src="catalog.js"></script>
 <script src="data.js"></script>

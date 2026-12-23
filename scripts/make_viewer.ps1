@@ -7,6 +7,9 @@ param(
     [string]$LobbySpinDir = '',
     [string]$RefDir = '',
     [string]$Lobby360 = '',
+    [string]$Logo = '',
+    [int]$Cell = 640,
+    [double]$BudgetMiB = 80,
     [string]$Blender = 'C:\Program Files\Blender Foundation\Blender 5.2\blender.exe'
 )
 $ErrorActionPreference = 'Stop'
@@ -28,6 +31,7 @@ if (-not $RefDir) {
 foreach ($d in 'obj', 'spin', 'scene', 'ref') { New-Item -ItemType Directory -Force (Join-Path $assets $d) | Out-Null }
 # Generated folders are rebuilt from scratch so a removed render never lingers in the published page.
 foreach ($d in 'obj', 'spin', 'scene') { Get-ChildItem (Join-Path $assets $d) -File | Remove-Item -Force }
+if ($Logo -and (Test-Path -LiteralPath $Logo)) { Copy-Item -LiteralPath $Logo (Join-Path $assets 'logo.png') -Force }
 
 $jpegCodec = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object { $_.MimeType -eq 'image/jpeg' }
 function Save-Jpeg($bitmap, [string]$path, [int]$quality) {
@@ -71,26 +75,54 @@ function Convert-Picture([string]$src, [string]$dst, [int]$long, [int]$quality, 
     } finally { $bmp.Dispose() }
 }
 
-# Packs f00.jpg, f01.jpg ... into one sheet of 640x480 cells, 4 per row. Returns $null when there are no frames.
-function New-Sprite([string]$dir, [string]$dst) {
-    if (-not (Test-Path -LiteralPath $dir)) { return $null }
-    $frames = @(Get-ChildItem -LiteralPath $dir -File | Where-Object { $_.Name -match '^f\d+\.(jpg|jpeg|png)$' } | Sort-Object Name)
-    if ($frames.Count -lt 2) { return $null }
-    $cw = 640; $ch = 480; $cols = 4
-    $rows = [int][math]::Ceiling($frames.Count / $cols)
+# Packs the given frame files into one sheet of $cw x $ch cells, $cols per row.
+function New-Sheet($files, [string]$dst, [int]$cw, [int]$ch, [int]$cols, [int]$quality) {
+    $rows = [int][math]::Ceiling($files.Count / $cols)
     $sheet = New-Object System.Drawing.Bitmap ($cw * $cols), ($ch * $rows)
     $g = [System.Drawing.Graphics]::FromImage($sheet)
     $g.InterpolationMode = 'HighQualityBicubic'
     $g.Clear([System.Drawing.Color]::FromArgb(150, 152, 156))
-    for ($i = 0; $i -lt $frames.Count; $i++) {
-        $f = Read-Bitmap $frames[$i].FullName
+    for ($i = 0; $i -lt $files.Count; $i++) {
+        $f = Read-Bitmap $files[$i].FullName
         $g.DrawImage($f, ($i % $cols) * $cw, [int][math]::Floor($i / $cols) * $ch, $cw, $ch)
         $f.Dispose()
     }
     $g.Dispose()
-    Save-Jpeg $sheet $dst 82
+    Save-Jpeg $sheet $dst $quality
     $sheet.Dispose()
-    return @{ frames = $frames.Count; cols = $cols; rows = $rows }
+}
+
+# Turntable of one folder -> one sheet per elevation. Frames are e{E}_a{AA}.jpg (E = 0 lowest view), or the
+# older single-row f00.jpg ... Returns $null when there are no frames.
+function New-Spin([string]$dir, [string]$name, [int]$cw, [int]$ch, [bool]$loopDefault) {
+    if (-not (Test-Path -LiteralPath $dir)) { return $null }
+    $all = @(Get-ChildItem -LiteralPath $dir -File)
+    $levels = @()
+    $grid = @($all | Where-Object { $_.Name -match '^e\d+_a\d+\.(jpg|jpeg|png)$' })
+    if ($grid.Count -ge 2) {
+        foreach ($grp in ($grid | Group-Object { [int]($_.Name -replace '^e(\d+)_.*$', '$1') } | Sort-Object { [int]$_.Name })) {
+            $levels += , @($grp.Group | Sort-Object Name)
+        }
+    } else {
+        $flat = @($all | Where-Object { $_.Name -match '^f\d+\.(jpg|jpeg|png)$' } | Sort-Object Name)
+        if ($flat.Count -lt 2) { return $null }
+        $levels += , $flat
+    }
+    $az = ($levels | ForEach-Object { $_.Count } | Measure-Object -Minimum).Minimum
+    if ($az -lt 2) { return $null }
+    $loop = $loopDefault
+    $meta = Join-Path $dir 'meta.json'
+    if (Test-Path -LiteralPath $meta) {
+        try { $m = Get-Content -LiteralPath $meta -Raw | ConvertFrom-Json; if ($null -ne $m.loop) { $loop = [bool]$m.loop } } catch { }
+    }
+    $cols = [int][math]::Ceiling([math]::Sqrt($az))
+    $sheets = @()
+    for ($e = 0; $e -lt $levels.Count; $e++) {
+        $files = @($levels[$e] | Select-Object -First $az)
+        New-Sheet $files (Join-Path $assets "spin\${name}_e$e.jpg") $cw $ch $cols 80
+        $sheets += "assets/spin/${name}_e$e.jpg"
+    }
+    return [ordered]@{ sheets = $sheets; az = [int]$az; el = $levels.Count; loop = $loop; cw = $cw; ch = $ch; cols = $cols }
 }
 
 # ---- reference photos -------------------------------------------------------------------------
@@ -109,8 +141,13 @@ if ($RefDir) {
         $name = Get-RefName $suffix
         if (-not (Test-Path -LiteralPath $src)) { Write-Warning "missing reference photo $src"; continue }
         # _05 shows staff names on the cards: keep only the header band.
-        $crop = if ($suffix -eq '_05') { @(0, 0, 1, 0.24) } else { @(0, 0, 1, 1) }
-        Convert-Picture $src (Join-Path $assets "ref\$name") 1100 82 $crop
+        # _05 shows staff names: use the masked, rectified copy when it exists, else only the header band.
+        $masked = Join-Path $root 'tex\dept_board.png'
+        if ($suffix -eq '_05' -and (Test-Path -LiteralPath $masked)) { Convert-Picture $masked (Join-Path $assets "ref\$name") 1100 85 }
+        else {
+            $crop = if ($suffix -eq '_05') { @(0, 0, 1, 0.24) } else { @(0, 0, 1, 1) }
+            Convert-Picture $src (Join-Path $assets "ref\$name") 1100 82 $crop
+        }
         $refDone[$suffix] = "assets/ref/$name"
     }
 } else { Write-Warning 'reference photo folder not found; pass -RefDir' }
@@ -156,20 +193,31 @@ if (-not (Test-Path -LiteralPath $lobbyPhoto)) { Write-Warning 'lobby 360 photo 
 # ---- objects -------------------------------------------------------------------------------------
 # Wall-mounted objects are swept through a partial arc, so their turntable must not wrap around.
 $noLoop = '01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11'
-$objects = @()
-foreach ($png in (Get-ChildItem -LiteralPath $objOut -Filter '*.png' | Where-Object { $_.Name -match '^\d\d_' } | Sort-Object Name)) {
-    $id = $png.BaseName
-    $num = $id.Substring(0, 2)
-    try { Convert-Picture $png.FullName (Join-Path $assets "obj\$id.jpg") 900 85 }
-    catch { Write-Warning "skipped $($png.Name): $($_.Exception.Message)"; continue }
-    $sprite = $null
-    try { $sprite = New-Sprite (Join-Path $ObjSpinDir $id) (Join-Path $assets "spin\$id.jpg") }
-    catch { Write-Warning "no turntable for ${id}: $($_.Exception.Message)" }
-    $entry = [ordered]@{ id = $id; hero = "assets/obj/$id.jpg"; spin = $null; frames = 0; cols = 0; rows = 0
-        loop = ($noLoop -notcontains $num); ref = $null }
-    if ($sprite) { $entry.spin = "assets/spin/$id.jpg"; $entry.frames = $sprite.frames; $entry.cols = $sprite.cols; $entry.rows = $sprite.rows }
-    if ($refSuffix.ContainsKey($num) -and $refDone.ContainsKey($refSuffix[$num])) { $entry.ref = $refDone[$refSuffix[$num]] }
-    $objects += $entry
+function Build-Objects([int]$cw) {
+    $ch = [int]($cw * 3 / 4)
+    Get-ChildItem (Join-Path $assets 'spin') -File | Remove-Item -Force
+    $list = @()
+    foreach ($png in (Get-ChildItem -LiteralPath $objOut -Filter '*.png' | Where-Object { $_.Name -match '^\d\d_' } | Sort-Object Name)) {
+        $id = $png.BaseName
+        $num = $id.Substring(0, 2)
+        try { Convert-Picture $png.FullName (Join-Path $assets "obj\$id.jpg") 900 85 }
+        catch { Write-Warning "skipped $($png.Name): $($_.Exception.Message)"; continue }
+        $spin = $null
+        try { $spin = New-Spin (Join-Path $ObjSpinDir $id) $id $cw $ch ($noLoop -notcontains $num) }
+        catch { Write-Warning "no turntable for ${id}: $($_.Exception.Message)" }
+        $entry = [ordered]@{ id = $id; num = $num; hero = "assets/obj/$id.jpg"; spin = $spin; ref = $null }
+        if ($refSuffix.ContainsKey($num) -and $refDone.ContainsKey($refSuffix[$num])) { $entry.ref = $refDone[$refSuffix[$num]] }
+        $list += $entry
+    }
+    return , $list
+}
+function Get-ViewerMiB { return ((Get-ChildItem -LiteralPath $viewer -Recurse -File | Measure-Object Length -Sum).Sum / 1MB) }
+$objects = Build-Objects $Cell
+# Over budget: rebuild the turntables with smaller cells (lobby sheet and scenes add roughly 8 MiB on top).
+foreach ($smaller in 512, 448) {
+    if ((Get-ViewerMiB) + 8 -le $BudgetMiB -or $smaller -ge $Cell) { continue }
+    $Cell = $smaller
+    $objects = Build-Objects $Cell
 }
 
 # ---- scene renders -------------------------------------------------------------------------------
@@ -186,19 +234,13 @@ function Convert-Scenes([string]$dir, [string]$prefix) {
     }
     return , $list
 }
-$room = Convert-Scenes (Join-Path $root 'out') 'room'
 $lobbyRenders = Convert-Scenes (Join-Path $root 'out_lobby') 'lobby'
 $lobbySpin = $null
-try {
-    $s = New-Sprite $LobbySpinDir (Join-Path $assets 'spin\lobby_look.jpg')
-    if ($s) { $lobbySpin = [ordered]@{ src = 'assets/spin/lobby_look.jpg'; frames = $s.frames; cols = $s.cols; rows = $s.rows; loop = $true } }
-} catch { Write-Warning "no lobby turntable: $($_.Exception.Message)" }
+try { $lobbySpin = New-Spin $LobbySpinDir 'lobby' 800 600 $true } catch { Write-Warning "no lobby turntable: $($_.Exception.Message)" }
 
 # ---- data.js -------------------------------------------------------------------------------------
 $data = [ordered]@{
-    generated = (Get-Date -Format 'yyyy-MM-dd HH:mm')
     objects   = $objects
-    room      = $room
     lobby     = [ordered]@{
         photo   = $(if (Test-Path -LiteralPath $lobbyPhoto) { 'assets/ref/lobby360.jpg' } else { $null })
         spin    = $lobbySpin
@@ -209,6 +251,8 @@ $json = $data | ConvertTo-Json -Depth 6
 [System.IO.File]::WriteAllText((Join-Path $viewer 'data.js'), "// Generated by make_viewer.ps1. Do not edit by hand.`r`nwindow.VIEWER_DATA = $json;`r`n", (New-Object System.Text.UTF8Encoding $false))
 
 $files = Get-ChildItem -LiteralPath $viewer -Recurse -File
-$spun = @($objects | Where-Object { $_.frames -gt 0 }).Count
-'viewer: {0} files, {1:N1} MiB | objects {2} (turntables {3}) | room renders {4} | lobby renders {5} | lobby look-around {6}' -f `
-    $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB), $objects.Count, $spun, $room.Count, $lobbyRenders.Count, $(if ($lobbySpin) { 'yes' } else { 'no' })
+$spun = @($objects | Where-Object { $_.spin }).Count
+$full = @($objects | Where-Object { $_.spin -and $_.spin.el -ge 2 }).Count
+'viewer: {0} files, {1:N1} MiB | objects {2} (turntables {3}, with up/down {4}, cell {5}) | lobby renders {6} | lobby look-around {7}' -f `
+    $files.Count, (($files | Measure-Object Length -Sum).Sum / 1MB), $objects.Count, $spun, $full, $Cell, $lobbyRenders.Count,
+    $(if ($lobbySpin) { "$($lobbySpin.az) frames" } else { 'no' })

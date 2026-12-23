@@ -4,7 +4,7 @@
 
 **뷰어: https://dohye0508.github.io/ishs-room-modeling/**
 
-- `docs/` — 확인용 뷰어 (GitHub Pages). 오브젝트 23종 회전 보기 + 원본 사진 비교, 과제연구실·로비 장면
+- `docs/` — 확인용 뷰어 (GitHub Pages). 오브젝트 23종 상하좌우 회전 보기 + 원본 사진 비교, 로비 둘러보기
 - `models/` — `.blend`, `.glb` (오브젝트별 GLB는 `models/objects/`)
 - `scripts/` — 모델 생성 스크립트 (`build_scene.py`, `build_lobby.py`, `textures.py`, `phototex.py`), 뷰어 자산 생성 `make_viewer.ps1`
 

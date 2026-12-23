@@ -1,302 +1,264 @@
-// 확인용 뷰어. 데이터는 catalog.js(이름·치수)와 data.js(렌더 목록)에서 온다. 외부 요청 없음.
 (function () {
   "use strict";
 
-  var DATA = window.VIEWER_DATA || { objects: [], room: [], lobby: { renders: [] } };
-  var CATALOG = window.VIEWER_CATALOG || {};
-  var SCENE_NAMES = window.VIEWER_SCENE_NAMES || {};
-  var TABS = ["objects", "room", "lobby"];
-  var $ = function (id) { return document.getElementById(id); };
+  var DATA = window.VIEWER_DATA || { objects: [], lobby: {} };
+  var NAMES = window.VIEWER_CATALOG || {};
+  var objects = DATA.objects || [];
+  var lobby = DATA.lobby || {};
+  var calm = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-  function el(tag, cls, text) {
+  function $(id) { return document.getElementById(id); }
+  function el(tag, props) {
     var node = document.createElement(tag);
-    if (cls) node.className = cls;
-    if (text !== undefined) node.textContent = text;
+    for (var k in props || {}) node[k] = props[k];
     return node;
   }
+  function nameOf(o) { return NAMES[o.num] || o.id.replace(/^\d+_/, "").replace(/_/g, " "); }
+  function mod(a, n) { return ((a % n) + n) % n; }
+  function clamp(v, lo, hi) { return Math.min(hi, Math.max(lo, v)); }
 
-  function info(obj) {
-    var num = obj.id.slice(0, 2);
-    var entry = CATALOG[num] || {};
-    return { num: num, name: entry.name || obj.id.slice(3).replace(/_/g, " "), dims: entry.dims || null };
-  }
+  // ---- turntable ---------------------------------------------------------------------------------
+  // spin = { sheets: [one per elevation, lowest first], az, el, loop, cw, ch, cols }
+  // The view position is fractional; neighbouring frames are cross-faded so motion reads as continuous.
+  function createSpinner(host, spin, poster) {
+    var canvas = el("canvas");
+    var ctx = canvas.getContext("2d");
+    var off = el("canvas");
+    var offCtx = off.getContext("2d");
+    canvas.width = off.width = spin.cw;
+    canvas.height = off.height = spin.ch;
+    canvas.tabIndex = 0;
+    canvas.setAttribute("role", "img");
+    canvas.setAttribute("aria-label", "드래그해서 돌려 보기");
+    if (poster) host.appendChild(el("img", { src: poster, alt: "" }));
+    host.appendChild(canvas);
 
-  // 1 m 미만은 cm, 그 이상은 m 로 적는다. 폭 × 깊이 × 높이.
-  function dimsText(dims) {
-    if (!dims) return "";
-    var small = Math.max.apply(null, dims) < 1;
-    var parts = dims.map(function (v) {
-      var n = small ? v * 100 : v;
-      return String(Math.round(n * 100) / 100);
+    var n = spin.az, levels = spin.el;
+    var az = spin.loop ? 0 : (n - 1) / 2;
+    var lv = Math.floor((levels - 1) / 2);
+    var vAz = 0, vLv = 0;
+    var dragging = false, ready = false, alive = true, raf = 0, last = 0;
+    var px = 0, py = 0, pt = 0;
+
+    var sheets = spin.sheets.map(function (src) { var im = new Image(); im.src = src; return im; });
+    var pending = sheets.length;
+    sheets.forEach(function (im) {
+      var done = function () {
+        if (--pending > 0 || !alive) return;
+        ready = true;
+        draw();
+        canvas.classList.add("ready");
+        if (!calm) { vAz = spin.loop ? 7 : 5; wake(); }
+      };
+      if (im.complete && im.naturalWidth) done(); else { im.onload = done; im.onerror = done; }
     });
-    return parts.join(" × ") + (small ? " cm" : " m") + " (폭 × 깊이 × 높이)";
-  }
 
-  // ---------------------------------------------------------------- 회전 뷰
-  // 스프라이트 시트 한 장의 배경 위치를 바꿔 프레임을 넘긴다.
-  function createSpin(stage, slider, status, hint) {
-    var state = { frames: 0, cols: 1, rows: 1, loop: true, frame: 0 };
-    var drag = null;
-
-    function show() {
-      if (state.frames > 1) {
-        var col = state.frame % state.cols;
-        var row = Math.floor(state.frame / state.cols);
-        var x = state.cols > 1 ? (col / (state.cols - 1)) * 100 : 0;
-        var y = state.rows > 1 ? (row / (state.rows - 1)) * 100 : 0;
-        stage.style.backgroundPosition = x + "% " + y + "%";
-        slider.value = String(state.frame);
-        status.textContent = hint + " · " + (state.frame + 1) + " / " + state.frames;
+    function cell(c, level, index, alpha) {
+      var im = sheets[level];
+      if (!im || !im.naturalWidth) return;
+      c.globalAlpha = alpha;
+      c.drawImage(im, (index % spin.cols) * spin.cw, Math.floor(index / spin.cols) * spin.ch, spin.cw, spin.ch,
+        0, 0, spin.cw, spin.ch);
+    }
+    function row(c, level) {
+      var a0 = Math.floor(az), f = az - a0, a1 = a0 + 1;
+      if (spin.loop) { a0 = mod(a0, n); a1 = mod(a1, n); } else { a0 = clamp(a0, 0, n - 1); a1 = clamp(a1, 0, n - 1); }
+      cell(c, level, a0, 1);
+      if (f > 0.004 && a1 !== a0) cell(c, level, a1, f);
+      c.globalAlpha = 1;
+    }
+    function draw() {
+      if (!ready) return;
+      var l0 = clamp(Math.floor(lv), 0, levels - 1), g = lv - l0;
+      row(ctx, l0);
+      if (g > 0.004 && l0 + 1 < levels) {
+        row(offCtx, l0 + 1);
+        ctx.globalAlpha = g;
+        ctx.drawImage(off, 0, 0);
+        ctx.globalAlpha = 1;
       }
     }
-
-    function set(frame) {
-      if (state.frames < 2) return;
-      if (state.loop) frame = ((frame % state.frames) + state.frames) % state.frames;
-      else frame = Math.max(0, Math.min(state.frames - 1, frame));
-      state.frame = frame;
-      show();
+    function limit() {
+      if (spin.loop) az = mod(az, n);
+      else if (az < 0 || az > n - 1) { az = clamp(az, 0, n - 1); vAz = 0; }
+      if (lv < 0 || lv > levels - 1) { lv = clamp(lv, 0, levels - 1); vLv = 0; }
     }
-
-    function load(spec) {
-      state.frames = spec.spin && spec.frames > 1 ? spec.frames : 0;
-      state.cols = spec.cols || 1;
-      state.rows = spec.rows || 1;
-      state.loop = spec.loop !== false;
-      state.frame = 0;
-      if (state.frames) {
-        stage.classList.add("spin");
-        stage.style.backgroundImage = "url('" + spec.spin + "')";
-        stage.style.backgroundSize = state.cols * 100 + "% " + state.rows * 100 + "%";
-        stage.tabIndex = 0;
-        slider.hidden = false;
-        slider.max = String(state.frames - 1);
-        show();
-      } else {
-        stage.classList.remove("spin");
-        stage.style.backgroundImage = spec.hero ? "url('" + spec.hero + "')" : "none";
-        stage.style.backgroundSize = "contain";
-        stage.style.backgroundPosition = "center";
-        stage.removeAttribute("tabindex");
-        slider.hidden = true;
-        status.textContent = spec.hero ? "회전 렌더가 아직 없어 대표 렌더 한 장을 보여 줍니다." : "";
+    function step(now) {
+      raf = 0;
+      if (!alive) return;
+      var dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+      last = now;
+      var moving = dragging;
+      if (!dragging) {
+        az += vAz * dt;
+        lv += vLv * dt;
+        vAz *= Math.exp(-3.2 * dt);
+        vLv *= Math.exp(-5 * dt);
+        // Coming to rest: ease onto the nearest rendered frame so the picture ends sharp, not half-blended.
+        if (Math.abs(vAz) < 1.2) { var ta = Math.round(az); az += (ta - az) * (1 - Math.exp(-7 * dt)); }
+        if (Math.abs(vLv) < 0.6) { var tl = clamp(Math.round(lv), 0, levels - 1); lv += (tl - lv) * (1 - Math.exp(-7 * dt)); }
+        moving = Math.abs(vAz) > 0.02 || Math.abs(vLv) > 0.02 ||
+          Math.abs(az - Math.round(az)) > 0.003 || Math.abs(lv - Math.round(lv)) > 0.003;
+        if (!moving) { az = Math.round(az); lv = Math.round(lv); vAz = vLv = 0; }
       }
+      limit();
+      draw();
+      if (moving) wake();
     }
+    function wake() { if (!raf && alive) { last = performance.now(); raf = requestAnimationFrame(step); } }
 
-    stage.addEventListener("pointerdown", function (e) {
-      if (state.frames < 2) return;
-      drag = { x: e.clientX, frame: state.frame };
-      stage.classList.add("dragging");
-      try { stage.setPointerCapture(e.pointerId); } catch (err) { /* 캡처 없이도 동작한다 */ }
+    canvas.addEventListener("pointerdown", function (e) {
+      if (!ready) return;
+      dragging = true; vAz = vLv = 0;
+      px = e.clientX; py = e.clientY; pt = performance.now();
+      canvas.setPointerCapture(e.pointerId);
+      canvas.classList.add("grabbing");
+      wake();
     });
-    stage.addEventListener("pointermove", function (e) {
-      if (!drag) return;
-      var step = Math.max(14, stage.clientWidth / (state.frames * 1.4));
-      set(drag.frame - Math.round((e.clientX - drag.x) / step));
+    canvas.addEventListener("pointermove", function (e) {
+      if (!dragging) return;
+      var rect = canvas.getBoundingClientRect();
+      var now = performance.now(), dt = Math.max(0.004, (now - pt) / 1000);
+      // Dragging right turns the subject to the right; dragging down tips it to show its top.
+      var dAz = -(e.clientX - px) / rect.width * (spin.loop ? n * 0.55 : (n - 1) * 0.8);
+      var dLv = levels > 1 ? (e.clientY - py) / rect.height * (levels - 1) * 1.8 : 0;
+      az += dAz; lv += dLv;
+      vAz = vAz * 0.6 + (dAz / dt) * 0.4;
+      vLv = vLv * 0.6 + (dLv / dt) * 0.4;
+      px = e.clientX; py = e.clientY; pt = now;
+      limit();
     });
-    ["pointerup", "pointercancel", "lostpointercapture"].forEach(function (name) {
-      stage.addEventListener(name, function () {
-        drag = null;
-        stage.classList.remove("dragging");
-      });
-    });
-    slider.addEventListener("input", function () { set(Number(slider.value)); });
+    function release() {
+      if (!dragging) return;
+      dragging = false;
+      canvas.classList.remove("grabbing");
+      if (performance.now() - pt > 120) vAz = vLv = 0;
+      vAz = clamp(vAz, -n * 1.5, n * 1.5);
+      vLv = clamp(vLv, -6, 6);
+      wake();
+    }
+    canvas.addEventListener("pointerup", release);
+    canvas.addEventListener("pointercancel", release);
 
     return {
-      load: load,
-      step: function (d) { set(state.frame + d); },
-      canSpin: function () { return state.frames > 1; }
+      nudge: function (dAz, dLv) { if (!ready) return; vAz += dAz * 5.5; vLv += dLv * 4.5; wake(); },
+      destroy: function () { alive = false; cancelAnimationFrame(raf); host.textContent = ""; }
     };
   }
 
-  // ---------------------------------------------------------------- 오브젝트
-  var grid = $("grid");
-  var detail = $("detail");
-  var objects = DATA.objects || [];
-  var current = -1;
-  var objectSpin = createSpin($("detail-spin"), $("detail-slider"), $("detail-status"), "드래그하거나 ← → 키로 회전");
+  var active = null; // the spinner arrow keys act on
 
-  function openObject(index, scroll) {
-    if (!objects.length) return;
-    current = ((index % objects.length) + objects.length) % objects.length;
-    var obj = objects[current];
-    var meta = info(obj);
-    $("detail-name").textContent = meta.num + " " + meta.name;
-    $("detail-dims").textContent = dimsText(meta.dims);
-    $("detail-count").textContent = current + 1 + " / " + objects.length;
-    objectSpin.load(obj);
-    var ref = $("detail-ref");
-    if (obj.ref) {
-      ref.src = obj.ref;
-      ref.alt = meta.name + " 원본 사진";
-      ref.hidden = false;
-      $("detail-ref-note").textContent = meta.num === "08" ? "안내판 사진은 이름이 보이지 않게 윗부분만 실었습니다." : "";
-    } else {
-      ref.hidden = true;
-      ref.removeAttribute("src");
-      $("detail-ref-note").textContent = "이 오브젝트의 원본 사진은 싣지 않았습니다.";
-    }
-    Array.prototype.forEach.call(grid.children, function (card, i) {
-      if (i === current) card.setAttribute("aria-current", "true");
-      else card.removeAttribute("aria-current");
-    });
-    detail.hidden = false;
-    if (scroll) detail.scrollIntoView({ block: "start", behavior: "auto" });
-  }
+  // ---- objects ------------------------------------------------------------------------------------
+  var grid = $("grid"), detail = $("detail"), current = -1, opener = null;
 
-  function closeObject() {
-    detail.hidden = true;
-    var card = grid.children[current];
-    Array.prototype.forEach.call(grid.children, function (c) { c.removeAttribute("aria-current"); });
-    current = -1;
-    if (card) card.focus();
-  }
-
-  objects.forEach(function (obj, i) {
-    var meta = info(obj);
-    var card = el("button", "card");
-    card.type = "button";
-    var img = el("img");
-    img.src = obj.hero;
-    img.alt = meta.name + " 렌더";
-    img.loading = "lazy";
-    var text = el("span", "card-text");
-    var name = el("span", "card-name");
-    name.appendChild(el("span", "card-num", meta.num));
-    name.appendChild(document.createTextNode(meta.name));
-    text.appendChild(name);
-    text.appendChild(el("span", "dims", dimsText(meta.dims).replace(" (폭 × 깊이 × 높이)", "")));
-    card.appendChild(img);
-    card.appendChild(text);
-    card.addEventListener("click", function () { openObject(i, true); });
+  objects.forEach(function (o, i) {
+    var card = el("button", { type: "button", className: "card" });
+    card.appendChild(el("img", { src: o.hero, alt: "", loading: "lazy" }));
+    card.appendChild(el("span", { textContent: nameOf(o) }));
+    card.addEventListener("click", function () { opener = card; openDetail(i); });
     grid.appendChild(card);
   });
 
-  var spun = objects.filter(function (o) { return o.frames > 1; }).length;
-  $("objects-summary").textContent = objects.length
-    ? "오브젝트 " + objects.length + "종. 카드를 누르면 모델을 돌려 보며 원본 사진과 비교할 수 있습니다." +
-      (spun && spun < objects.length ? " 회전 렌더는 " + spun + "종에 있습니다." : "")
-    : "오브젝트 렌더가 아직 없습니다.";
+  function openDetail(i) {
+    current = mod(i, objects.length);
+    var o = objects[current];
+    $("detail-name").textContent = nameOf(o);
+    if (active) active.destroy();
+    active = null;
+    var host = $("model");
+    host.textContent = "";
+    if (o.spin) active = createSpinner(host, o.spin, o.hero);
+    else host.appendChild(el("img", { src: o.hero, alt: nameOf(o) }));
+    $("ref-pane").hidden = !o.ref;
+    document.querySelector(".detail-body").classList.toggle("solo", !o.ref);
+    if (o.ref) $("ref").src = o.ref;
+    detail.hidden = false;
+    document.body.classList.add("locked");
+    var canvas = host.querySelector("canvas");
+    (canvas || $("close")).focus({ preventScroll: true });
+  }
+  function closeDetail() {
+    if (detail.hidden) return;
+    detail.hidden = true;
+    document.body.classList.remove("locked");
+    if (active) active.destroy();
+    active = null;
+    current = -1;
+    if (opener) opener.focus({ preventScroll: true });
+  }
+  $("prev").addEventListener("click", function () { openDetail(current - 1); });
+  $("next").addEventListener("click", function () { openDetail(current + 1); });
+  $("close").addEventListener("click", closeDetail);
 
-  $("detail-close").addEventListener("click", closeObject);
-  $("detail-prev").addEventListener("click", function () { openObject(current - 1, false); });
-  $("detail-next").addEventListener("click", function () { openObject(current + 1, false); });
+  // ---- lobby --------------------------------------------------------------------------------------
+  var stage = $("stage"), strip = $("strip"), lobbySpinner = null, lobbyItems = [], lobbyIndex = -1;
+  stage.className = "stage frame";
 
-  // ---------------------------------------------------------------- 장면 갤러리
-  function createGallery(root, items) {
-    var index = 0;
-    if (!items || !items.length) {
-      root.appendChild(el("p", "empty", "장면 렌더가 아직 없습니다."));
-      return { step: function () {} };
+  if (lobby.spin) lobbyItems.push({ kind: "spin", label: "360°" });
+  (lobby.renders || []).forEach(function (r) { lobbyItems.push({ kind: "img", src: r.src }); });
+  if (lobby.photo) lobbyItems.push({ kind: "img", src: lobby.photo, label: "원본" });
+
+  lobbyItems.forEach(function (item, i) {
+    var b = el("button", { type: "button", className: "thumb" });
+    b.setAttribute("aria-pressed", "false");
+    if (item.kind === "spin") {
+      b.style.backgroundImage = "url(" + lobby.spin.sheets[0] + ")";
+      b.style.backgroundSize = lobby.spin.cols * 100 + "% auto";
+      b.style.backgroundPosition = "0 0";
+      b.setAttribute("aria-label", "둘러보기");
+    } else {
+      b.appendChild(el("img", { src: item.src, alt: item.label || "장면 " + i, loading: "lazy" }));
     }
-    var main = el("div", "gallery-main");
-    var big = el("img");
-    main.appendChild(big);
-    var bar = el("div", "gallery-bar");
-    var caption = el("span", "gallery-caption");
-    var stepper = el("div", "stepper");
-    var prev = el("button", "ghost", "이전");
-    var count = el("span", "count");
-    var next = el("button", "ghost", "다음");
-    prev.type = next.type = "button";
-    stepper.appendChild(prev);
-    stepper.appendChild(count);
-    stepper.appendChild(next);
-    bar.appendChild(caption);
-    bar.appendChild(stepper);
-    var thumbs = el("div", "thumbs");
-
-    function label(item) { return SCENE_NAMES[item.name] || item.name.replace(/^Cam_/, "").replace(/_/g, " "); }
-
-    function show(i, reveal) {
-      index = ((i % items.length) + items.length) % items.length;
-      big.src = items[index].src;
-      big.alt = label(items[index]) + " 렌더";
-      caption.textContent = label(items[index]);
-      count.textContent = index + 1 + " / " + items.length;
-      Array.prototype.forEach.call(thumbs.children, function (t, k) {
-        if (k === index) {
-          t.setAttribute("aria-current", "true");
-          if (reveal) t.scrollIntoView({ block: "nearest", inline: "nearest" });
-        } else t.removeAttribute("aria-current");
-      });
-    }
-
-    items.forEach(function (item, i) {
-      var t = el("button");
-      t.type = "button";
-      t.title = label(item);
-      var img = el("img");
-      img.src = item.src;
-      img.alt = label(item);
-      img.loading = "lazy";
-      t.appendChild(img);
-      t.addEventListener("click", function () { show(i, false); });
-      thumbs.appendChild(t);
-    });
-    prev.addEventListener("click", function () { show(index - 1, true); });
-    next.addEventListener("click", function () { show(index + 1, true); });
-    root.appendChild(main);
-    root.appendChild(bar);
-    root.appendChild(thumbs);
-    show(0, false);
-    return { step: function (d) { show(index + d, true); } };
-  }
-
-  var roomGallery = createGallery($("room-gallery"), DATA.room);
-  var lobby = DATA.lobby || {};
-  var lobbyGallery = createGallery($("lobby-gallery"), lobby.renders);
-  var lobbySpin = createSpin($("lobby-spin"), $("lobby-slider"), $("lobby-status"), "드래그해서 둘러보기");
-  if (lobby.photo) {
-    $("lobby-photo-img").src = lobby.photo;
-    $("lobby-photo").hidden = false;
-  }
-  if (lobby.spin && lobby.spin.frames > 1) {
-    lobbySpin.load({ spin: lobby.spin.src, frames: lobby.spin.frames, cols: lobby.spin.cols, rows: lobby.spin.rows, loop: lobby.spin.loop });
-    $("lobby-look").hidden = false;
-  }
-
-  // ---------------------------------------------------------------- 탭
-  var active = "objects";
-  function showTab(name, fromHash) {
-    if (TABS.indexOf(name) < 0) name = "objects";
-    active = name;
-    TABS.forEach(function (t) {
-      $("panel-" + t).hidden = t !== name;
-      $("tab-" + t).setAttribute("aria-selected", String(t === name));
-    });
-    if (!fromHash) {
-      try { location.hash = name; } catch (err) { /* 해시를 못 써도 탭은 바뀐다 */ }
-    }
-  }
-  TABS.forEach(function (t) {
-    $("tab-" + t).addEventListener("click", function () { showTab(t, false); });
+    if (item.label) b.appendChild(el("b", { textContent: item.label }));
+    b.addEventListener("click", function () { showLobby(i); });
+    strip.appendChild(b);
   });
-  window.addEventListener("hashchange", function () { showTab(location.hash.slice(1), true); });
-  showTab(location.hash.slice(1), true);
 
-  // ---------------------------------------------------------------- 키보드
+  function showLobby(i) {
+    if (!lobbyItems.length) return;
+    lobbyIndex = mod(i, lobbyItems.length);
+    var item = lobbyItems[lobbyIndex];
+    if (lobbySpinner) lobbySpinner.destroy();
+    lobbySpinner = null;
+    stage.textContent = "";
+    if (item.kind === "spin") lobbySpinner = createSpinner(stage, lobby.spin, null);
+    else stage.appendChild(el("img", { src: item.src, alt: item.label || "로비 장면" }));
+    Array.prototype.forEach.call(strip.children, function (b, k) {
+      b.setAttribute("aria-pressed", k === lobbyIndex ? "true" : "false");
+    });
+  }
+
+  // ---- tabs and keys --------------------------------------------------------------------------------
+  var tab = "";
+  function route() {
+    var want = location.hash === "#lobby" ? "lobby" : "objects";
+    if (want === tab) return;
+    tab = want;
+    closeDetail();
+    $("objects").hidden = tab !== "objects";
+    $("lobby").hidden = tab !== "lobby";
+    Array.prototype.forEach.call(document.querySelectorAll(".tabs a"), function (a) {
+      if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
+    });
+    if (tab === "lobby") { if (lobbyIndex < 0) showLobby(0); }
+    else if (lobbySpinner) { lobbySpinner.destroy(); lobbySpinner = null; lobbyIndex = -1; }
+    window.scrollTo(0, 0);
+  }
+  window.addEventListener("hashchange", route);
+  route();
+
+  var ARROWS = { ArrowLeft: [1, 0], ArrowRight: [-1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
   document.addEventListener("keydown", function (e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
-    var tag = (e.target && e.target.tagName) || "";
-    if (tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT") return;
-    var dir = e.key === "ArrowRight" ? 1 : e.key === "ArrowLeft" ? -1 : 0;
-    if (active === "objects" && current >= 0) {
-      if (e.key === "Escape") { closeObject(); return; }
-      if (!dir) return;
-      e.preventDefault();
-      // Shift 를 누르거나 돌릴 프레임이 없으면 앞뒤 오브젝트로 넘어간다.
-      if (e.shiftKey || !objectSpin.canSpin()) openObject(current + dir, false);
-      else objectSpin.step(dir);
-    } else if (dir && active === "room") {
-      e.preventDefault();
-      roomGallery.step(dir);
-    } else if (dir && active === "lobby") {
-      e.preventDefault();
-      if (document.activeElement === $("lobby-spin")) lobbySpin.step(dir);
-      else lobbyGallery.step(dir);
+    var spinner = !detail.hidden ? active : (tab === "lobby" ? lobbySpinner : null);
+    if (!detail.hidden) {
+      if (e.key === "Escape") { closeDetail(); return; }
+      if (e.key === "PageDown" || e.key === "]") { e.preventDefault(); openDetail(current + 1); return; }
+      if (e.key === "PageUp" || e.key === "[") { e.preventDefault(); openDetail(current - 1); return; }
     }
+    var arrow = ARROWS[e.key];
+    if (!arrow) return;
+    if (spinner) { e.preventDefault(); spinner.nudge(arrow[0], arrow[1]); }
+    else if (tab === "lobby" && arrow[0]) { e.preventDefault(); showLobby(lobbyIndex - arrow[0]); }
   });
-
-  if (DATA.generated) $("generated").textContent = " · " + DATA.generated + " 갱신";
 })();

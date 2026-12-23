@@ -151,6 +151,27 @@ def C(r, c=(0, 0)):
     return {"type": "CIRCLE", "radius": r, "center": list(c)}
 
 
+def poly(pts, r=0.0, n=6):
+    """닫힌 다각형(모서리 둥글림 r: 숫자 또는 꼭짓점별 목록)을 LINE 도형 목록으로."""
+    rs = r if isinstance(r, (list, tuple)) else [r] * len(pts)
+    out = []
+    for i, b in enumerate(pts):
+        pa, pc = pts[i - 1], pts[(i + 1) % len(pts)]
+        if rs[i] <= 0:
+            out.append(tuple(b))
+            continue
+        va, vc = (pa[0] - b[0], pa[1] - b[1]), (pc[0] - b[0], pc[1] - b[1])
+        la, lc = math.hypot(*va), math.hypot(*vc)
+        d = min(rs[i], 0.45 * la, 0.45 * lc)
+        p1 = (b[0] + va[0] / la * d, b[1] + va[1] / la * d)
+        p2 = (b[0] + vc[0] / lc * d, b[1] + vc[1] / lc * d)
+        for k in range(n + 1):
+            t = k / n
+            out.append(((1 - t) ** 2 * p1[0] + 2 * t * (1 - t) * b[0] + t * t * p2[0],
+                        (1 - t) ** 2 * p1[1] + 2 * t * (1 - t) * b[1] + t * t * p2[1]))
+    return [{"type": "LINE", "start": list(out[i]), "end": list(out[(i + 1) % len(out)])} for i in range(len(out))]
+
+
 def box(a, name, size, c, **kw):
     """c = (중심 x, 중심 y, 바닥 z)"""
     return part(a, name, [R(size[0], size[1])], size[2], loc=c, **kw)
@@ -256,19 +277,26 @@ def vent_controller_drawn(a):
 
 
 def ac_controller(a, now="16.0°"):
-    plate(a, "body", 0.12, 0.12, 0.017, fillet=0.004, col="#eeeeea", **PL)
-    plate(a, "screen", 0.09, 0.054, 0.0008, y=-0.017, z=0.016, col="#efe6f7", emit=1.6, rough=0.15, **PL)
-    plate(a, "slit", 0.03, 0.004, 0.0006, y=-0.017, z=0.051, col="#3c3c3c", **PL)
-    y = -0.0182
-    text(a, "실내기", (-0.031, y, 0.036), 0.0055, "#333333")
-    text(a, "설정온도", (-0.022, y, 0.027), 0.0035, "#b7b9cf")
-    text(a, "25°", (-0.02, y, 0.013), 0.017, "#c4c8dd", bold=False)
-    text(a, "현재온도", (0.022, y, 0.024), 0.0035, "#333333")
-    text(a, now, (0.024, y, 0.012), 0.011, "#222222")
-    plate(a, "keys", 0, 0, 0.0005, y=-0.017, z=-0.035, col="#55585b", **PL,
-          shapes=[R(0.008, 0.002, (0.03, 0.012)), R(0.008, 0.002, (0.03, 0.008)), C(0.004, (0.03, -0.008)),
-                  R(0.007, 0.002, (0.0, 0.004)), R(0.007, 0.002, (-0.012, 0.0)), R(0.007, 0.002, (0.012, 0.0)),
-                  R(0.007, 0.002, (0.0, -0.008)), C(0.004, (-0.035, 0.0))])
+    plate(a, "body", 0.125, 0.118, 0.016, fillet=0.006, col="#e7e7e4", rough=0.4, **PL)
+    plate(a, "bezel", 0.105, 0.063, 0.0006, y=-0.016, x=-0.002, z=0.014, col="#c9c9cd", **PL)
+    plate(a, "screen", 0.101, 0.059, 0.001, y=-0.016, x=-0.002, z=0.014, col="#f7f0f7", emit=1.15, rough=0.12, **PL)
+    plate(a, "slit", 0.034, 0.0045, 0.0006, y=-0.016, x=0.01, z=0.0505, col="#38383a", **PL)
+    y = -0.0173
+    text(a, "실내기", (-0.047, y, 0.0365), 0.0046, "#3a3a3a", align="LEFT", bold=False)
+    text(a, "설정온도", (-0.026, y, 0.027), 0.0031, "#c3c6dd", bold=False)
+    text(a, "25°", (-0.027, y, 0.012), 0.02, "#c2c6e0", bold=False)
+    text(a, "현재온도", (0.018, y, 0.0225), 0.0031, "#444444", bold=False)
+    text(a, now, (0.022, y, 0.011), 0.0115, "#1d1d1d")
+    K = "#a3a6aa"
+    plate(a, "keys", 0, 0, 0.0004, y=-0.016, col=K, **PL,
+          shapes=[R(0.006, 0.0011, (-0.0076, -0.031)), R(0.006, 0.0011, (-0.009, -0.053)),
+                  R(0.006, 0.0011, (0.029, -0.0298)), R(0.006, 0.0011, (0.029, -0.0322)),
+                  R(0.0011, 0.005, (-0.02, -0.041)), R(0.0011, 0.005, (0.0034, -0.041)),
+                  R(0.0075, 0.0042, (-0.009, -0.041))])
+    plate(a, "key_rings", 0, 0, 0.0004, y=-0.016, col=K, **PL,
+          shapes=[C(0.0042, (-0.047, -0.0436)), C(0.0032, (-0.047, -0.0436))])
+    plate(a, "key_fan", 0, 0, 0.0004, y=-0.016, col=K, **PL,
+          shapes=[C(0.004, (0.025, -0.046)), C(0.0015, (0.025, -0.046))])
 
 
 def evac_map_drawn(a):
@@ -335,35 +363,21 @@ def ext_box(a):
 
 
 def dept_board(a):
-    G = "#43b02a"
-    plate(a, "back", 0.95, 0.62, 0.03, col=G, fillet=0.004, **PL)
-    plate(a, "rim", 0, 0, 0.012, y=-0.03, z=-0.07, col=G, fillet=0.002, **PL,
-          shapes=[R(0.95, 0.48), R(0.83, 0.40)])
-    y = -0.03
-    plate(a, "sky", 0.83, 0.40, 0.002, y=y, z=-0.07, col="#c4e4f4", **PL)
-    plate(a, "cloud", 0, 0, 0.0005, y=y - 0.002, z=-0.07, col="#eef7fb", **PL,
-          shapes=[C(0.07, (0.22, -0.12)), C(0.09, (0.31, -0.14)), C(0.06, (-0.28, -0.13)), C(0.05, (-0.2, -0.15))])
-    plate(a, "grass", 0.83, 0.05, 0.0008, y=y - 0.002, z=-0.245, col="#93d36b", **PL)
-    plate(a, "trees", 0, 0, 0.001, y=y - 0.0028, z=-0.07, col="#4da03a", **PL,
-          shapes=[C(0.013, (-0.33, -0.135)), C(0.013, (-0.305, -0.14))])
-    plate(a, "trunks", 0, 0, 0.001, y=y - 0.0028, z=-0.07, col="#7a5a34", **PL,
-          shapes=[R(0.004, 0.02, (-0.33, -0.155)), R(0.004, 0.02, (-0.305, -0.16))])
-    text(a, "창의영재부", (-0.445, -0.031, 0.235), 0.05, "#1b2a6b", align="LEFT")
-    text(a, "(Talented and Gifted Education Department)", (-0.19, -0.031, 0.233), 0.0235, "#1b2a6b", align="LEFT")
-    plate(a, "emblem", 0, 0, 0.002, y=y, x=0.425, z=0.235, col="#1d5c2e", shapes=[C(0.036)], **PL)
-    plate(a, "emblem_in", 0, 0, 0.003, y=y, x=0.425, z=0.235, col="#e8c94a", shapes=[C(0.02)], **PL)
-    # 업무 분장 카드 (사진 속 개인 이름은 넣지 않음)
-    for cx, cz in ((0.03, 0.05), (-0.16, -0.19), (0.23, -0.19)):
-        z = -0.07 + cz + 0.07
-        plate(a, "card", 0.22, 0.14, 0.002, y=y - 0.002, x=cx, z=z, col="#fafafa", **PL)
-        yy = y - 0.004
-        plate(a, "card_div", 0.0012, 0.12, 0.0004, y=yy, x=cx - 0.02, z=z, col="#888888", **PL)
-        plate(a, "card_head", 0.1, 0.016, 0.0004, y=yy, x=cx + 0.045, z=z + 0.052, col="#a9bfe3", **PL)
-        text(a, "담당업무", (cx + 0.045, yy - 0.0005, z + 0.052), 0.008, "#22335e")
-        plate(a, "card_lines", 0, 0, 0.0004, y=yy, x=cx + 0.045, z=z, col="#555555", **PL,
-              shapes=[R(0.085 - 0.01 * (i % 2), 0.0035, (-0.005 * (i % 2), 0.03 - i * 0.017)) for i in range(5)])
-        plate(a, "card_name", 0, 0, 0.0004, y=yy, x=cx - 0.065, z=z, col="#333333", **PL,
-              shapes=[R(0.06, 0.006, (0, 0.012)), R(0.045, 0.006, (0, -0.008))])
+    """앞면은 원본 사진을 펴서 입힌다. 이름 칸은 phototex.MASKS 로 가린다."""
+    G, W, H = "#4fb53a", 0.95, 0.62
+    FR = (-W / 2, -H / 2, W, H)
+
+    def px(x0, y0, x1, y1):  # 펴진 사진(1500x980) 픽셀 -> (폭, 높이, 중심x, 중심z)
+        return ((x1 - x0) / 1500 * W, (y1 - y0) / 980 * H, ((x0 + x1) / 3000 - 0.5) * W, (0.5 - (y0 + y1) / 1960) * H)
+
+    iw, ih, ix, iz = px(95, 200, 1392, 885)
+    parts = [plate(a, "frame", 0, 0, 0.042, col=G, fillet=0.003, **PL, shapes=[R(W, H), R(iw, ih, (ix, iz))]),
+             plate(a, "panel", iw, ih, 0.028, x=ix, z=iz, col="#d5ecf5", **PL)]
+    for x0, y0, x1, y1 in ((590, 262, 962, 490), (350, 568, 725, 797), (905, 563, 1287, 797)):
+        cw, ch, cx, cz = px(x0, y0, x1, y1)
+        parts.append(plate(a, "card", cw, ch, 0.003, y=-0.028, x=cx, z=cz, col="#f4f6f8", **PL))
+    for o in parts:
+        phototex.apply(o, "dept_board", 0.35, frame=FR)
 
 
 # ---------------------------------------------------------------- 문·창
@@ -573,19 +587,38 @@ def water_purifier(a):
     plate(a, "seam", 0.0015, 0.55, 0.0005, y=yl, x=-0.118, z=0.33, col="#8e8a84", **PL)
 
 
-def air_purifier(a):
-    CREAM = "#efe6c4"
-    box(a, "core", (0.5, 0.42, 1.12), (0, 0.03, 0.03), col="#1c1e22", rough=0.4, fillet=0.045, **PL)
-    box(a, "front", (0.43, 0.06, 1.0), (0, -0.175, 0.08), col=CREAM, rough=0.35, fillet=0.02, **PL)
+def lectern(a):
+    """전자교탁: 상판에 모니터가 들어간 교탁. 옆판은 위가 넓은 사다리꼴, 윗면은 곡면."""
+    CREAM, BLK = "#eadc9f", "#26282b"
+    P = dict(rough=0.3, **PL)
+    prof = [(-0.30, 0.03), (0.26, 0.03), (0.46, 1.10), (0.20, 1.22), (-0.13, 1.245), (-0.38, 1.16)]
+    cy, cz = sum(p[0] for p in prof) / 6, sum(p[1] for p in prof) / 6
+    inner = [(cy + (y - cy) * 0.8, cz + (z - cz) * 0.87) for y, z in prof]
     for sx in (-1, 1):
-        box(a, "side", (0.05, 0.27, 0.92), (sx * 0.238, 0.03, 0.1), col=CREAM, rough=0.35, fillet=0.02, **PL)
-    cyl(a, "speaker", 0.07, 0.012, (0.258, 0.06, 0.82), "X", col="#232528", **PL)
-    cyl(a, "speaker_in", 0.035, 0.016, (0.258, 0.06, 0.82), "X", col="#34373b", **PL)
-    box(a, "top_panel", (0.42, 0.3, 0.02), (0, 0.03, 1.15), col=CREAM, rough=0.35, fillet=0.006, rot=(7, 0, 0),
-        **PL)
-    box(a, "top_glass", (0.36, 0.22, 0.004), (0, 0.03, 1.171), col="#101214", rough=0.08, rot=(7, 0, 0), **PL)
-    cyl(a, "logo", 0.016, 0.002, (0, -0.207, 0.86), "Y", col="#e3c21c", **PL)
-    box(a, "base", (0.46, 0.4, 0.03), (0, 0.03, 0), col="#111214", **PL)
+        part(a, "side_frame", poly(prof, 0.1), 0.07, loc=(sx * 0.325 - 0.035, 0, 0), plane="YZ", col=BLK, rough=0.5,
+             **PL)
+        part(a, "side_panel", poly(inner, 0.08), 0.012, loc=(-0.372 if sx < 0 else 0.36, 0, 0), plane="YZ",
+             col=CREAM, **P)
+    core = [(-0.28, 0.04), (0.21, 0.04), (0.21, 0.14), (0.13, 0.24), (0.11, 0.62), (0.23, 1.0), (0.38, 1.09),
+            (0.16, 1.18), (-0.13, 1.2), (-0.35, 1.13)]
+    part(a, "core", poly(core, 0.03), 0.58, loc=(-0.29, 0, 0), plane="YZ", col=CREAM, **P)
+    deck = [(-0.40, 1.165), (-0.13, 1.25), (0.20, 1.24), (0.54, 1.135), (0.535, 1.10), (0.20, 1.2), (-0.13, 1.21),
+            (-0.395, 1.13)]
+    part(a, "deck", poly(deck, 0.012, 3), 0.60, loc=(-0.30, 0, 0), plane="YZ", col=CREAM, **P)
+    box(a, "monitor_frame", (0.50, 0.38, 0.03), (0, 0.04, 1.228), col="#d9cfa9", fillet=0.006, **P)
+    box(a, "monitor_glass", (0.46, 0.34, 0.004), (0, 0.04, 1.258), col="#0d1013", rough=0.05, **PL)
+    box(a, "monitor_screen", (0.40, 0.27, 0.001), (0, 0.04, 1.262), col="#1b2733", rough=0.08, **PL)
+    cyl(a, "speaker", 0.078, 0.03, (-0.13, 0.19, 0.93), "Y", col=BLK, **PL)
+    cyl(a, "speaker_cone", 0.052, 0.034, (-0.13, 0.19, 0.93), "Y", col="#3b3e42", **PL)
+    cyl(a, "speaker_cap", 0.016, 0.037, (-0.13, 0.19, 0.93), "Y", col=BLK, **PL)
+    for i in range(12):
+        z = 0.27 + i * 0.028
+        box(a, "rib", (0.26, 0.008, 0.006), (0.1, 0.116 + (0.13 - 0.116) * max(0, (0.3 - z) / 0.06), z), col="#ddd3ae", **P)
+    for x in (-0.2, 0.2):
+        box(a, "hinge", (0.045, 0.04, 0.03), (x, 0.42, 1.085), col=BLK, **PL)
+    part(a, "sticker", [R(0.04, 0.05, (-0.03, 0.7))], 0.001, loc=(-0.3732, 0, 0), plane="YZ", col="#f2d21b", **PL)
+    part(a, "sticker_mark", [C(0.012, (-0.03, 0.708))], 0.001, loc=(-0.3738, 0, 0), plane="YZ", col="#1d1d1d", **PL)
+    box(a, "foot", (0.56, 0.5, 0.03), (0, -0.02, 0.0), col=BLK, **PL)
 
 
 def orange_cabinet(a):
@@ -656,26 +689,28 @@ def projector_board(a):
 
 
 def room_sign(a):
-    """원점 = 벽 부착점. +X 방향으로 돌출 (조립체를 돌려서 사용)."""
-    box(a, "bracket", (0.018, 0.03, 0.12), (0.009, 0, -0.06), col=ALU, rough=0.25, **METAL)
-
-    def card(name, cx, cz, y, t, col, corner):
-        x0, z0 = cx - 0.15, cz - 0.095
-        cut_c = (x0 + 0.015, z0 + 0.015) if corner == "BL" else (cx + 0.15 - 0.015, z0 + 0.015)
-        arc_c = (x0 + 0.03, z0 + 0.03) if corner == "BL" else (cx + 0.15 - 0.03, z0 + 0.03)
-        part(a, name, [R(0.3, 0.19, (cx, cz))], t, loc=(0, y, 0), plane="XZ", col=col, rough=0.25, **PL,
-             cuts=[thru([R(0.03, 0.03, cut_c)], t), {"shapes": [C(0.03, arc_c)], "depth": t, "op": "ADD"}])
-
-    card("red", 0.145, -0.03, -0.003, 0.006, "#c4161c", "BL")
-    for y in (-0.008, 0.003):
-        card("white", 0.17, 0.0, y, 0.005, "#f6f6f4", "BL")
-    for y, rz, sx in ((-0.0085, 0, 1), (0.0085, 180, -1)):
-        text(a, "과제연구C", (0.17, y, -0.012), 0.05, "#151515", rot=(90, 0, rz))
-        yy = -0.008 if sx > 0 else 0.0085
-        part(a, "header", [R(0.2, 0.035, (0.22, 0.078))], 0.0005, loc=(0, yy - (0.0005 if sx > 0 else 0), 0),
-             plane="XZ", col="#2b2140", **PL)
-        part(a, "emblem", [C(0.017, (0.285, 0.07))], 0.001, loc=(0, yy - (0.001 if sx > 0 else 0), 0), plane="XZ",
-             col="#2f8f4a", **PL)
+    """돌출 명패. 원점 = 벽 부착점, -X 방향으로 돌출 (앞면 -Y, 양면)."""
+    box(a, "bracket", (0.034, 0.036, 0.118), (-0.017, 0, -0.064), col="#c9ccd0", rough=0.3, fillet=0.003, **METAL)
+    box(a, "bracket_lip", (0.012, 0.044, 0.118), (-0.04, 0, -0.064), col="#d6d8db", rough=0.3, **METAL)
+    red = [(-0.36, -0.155), (-0.05, -0.155), (-0.05, 0.062), (-0.36, 0.062)]
+    part(a, "red", poly(red, [0.055, 0, 0, 0]), 0.005, loc=(0, -0.0025, 0), plane="XZ", col="#c1121c", rough=0.15, **PL)
+    white = [(-0.325, -0.11), (-0.02, -0.11), (-0.02, 0.095), (-0.325, 0.095)]
+    logo = str(Path(__file__).parent / "tex" / "logo.png")
+    for sgn in (-1, 1):
+        y0 = -0.0075 if sgn < 0 else 0.0025          # 판 뒷면(-Y 쪽 판) / 앞면(+Y 쪽 판) 시작 위치
+        part(a, "white", poly(white, [0.038, 0, 0, 0]), 0.005, loc=(0, y0, 0), plane="XZ", col="#f7f7f5", rough=0.3,
+             **PL)
+        yf = -0.0075 if sgn < 0 else 0.0075           # 바깥 면
+        t = 0.0006
+        part(a, "header", [R(0.305, 0.036, (-0.1725, 0.077))], t, loc=(0, yf - t if sgn < 0 else yf, 0), plane="XZ",
+             col="#2a2342", rough=0.3, **PL)
+        d = part(a, "logo", [C(0.029, (-0.058, 0.058))], 0.0012, loc=(0, yf - 0.0012 if sgn < 0 else yf, 0),
+                 plane="XZ", col="#2f8f4a", **PL)
+        phototex.apply(d, "logo", 0.3, path=logo, flip=sgn > 0)
+        rz = 0 if sgn < 0 else 180
+        yt = yf + sgn * 0.0008
+        text(a, "과제연구C", (-0.175, yt, -0.022), 0.056, "#18181b", rot=(90, 0, rz), bold=False)
+        text(a, "ISHS", (-0.135, yt, 0.077), 0.03, "#3d3270", rot=(90, 0, rz))
 
 
 def outlet(a, x, z):
@@ -720,13 +755,13 @@ if MODE == "catalog":
         ("03_Switch_Quad", switch_quad, "wall", MINTW), ("04_Switch_Single", switch_single, "wall", PINKW),
         ("05_EvacuationMap", evac_map, "wall", MINTW), ("06_ACController", ac_controller, "wall", MINTW),
         ("07_ExtinguisherBox", ext_box, "wall", PINKW), ("08_DeptBoard", dept_board, "wall", WHITEW),
-        ("09_RoomSign", room_sign, "wall", WHITEW),
+        ("09_RoomSign", room_sign, "free", None),
         ("10_Outlet_Trunking", lambda a: trunking(a, 1.2, (-0.4, 0.4)), "wall", MINTW),
         ("11_Whiteboard_Projector", projector_board, "wall", MINTW), ("12_Door_EPS", eps_door, "floor", "#cfc8b4"),
         ("13_Door_Wood", wood_door, "floor", "#b9b5a8"), ("14_Window_Interior", interior_window, "free", None),
         ("15_Window_Blind", exterior_window, "free", None), ("16_Chair", chair, "floor", "#b9b5a8"),
         ("17_LabTable", lab_table, "floor", "#b9b5a8"), ("18_SinkCounter", sink_counter, "floor", "#b9b5a8"),
-        ("19_WaterPurifier", water_purifier, "floor", "#cfc8b4"), ("20_AirPurifier", air_purifier, "floor", "#b9b5a8"),
+        ("19_WaterPurifier", water_purifier, "floor", "#cfc8b4"), ("20_Lectern", lectern, "floor", "#b9b5a8"),
         ("21_OrangeCabinet", orange_cabinet, "floor", "#b9b5a8"), ("22_LEDPanel", led_panel, "ceil", "#f3f2ee"),
         ("23_CeilingFan", ceiling_fan, "ceil", "#f3f2ee"),
     ]
@@ -740,8 +775,10 @@ if MODE == "catalog":
 
     items = []
     for i, (name, fn, kind, backcol) in enumerate(CATALOG):
-        if len(ARGS) > 3 and ARGS[3] not in name:
-            continue
+        if len(ARGS) > 3 and ARGS[3] != "all":
+            lo_i, hi_i = (int(v) for v in ARGS[3].split("-"))
+            if not lo_i <= int(name[:2]) <= hi_i:
+                continue
         a = asm(name)
         fn(a)
         lo, hi = bbox(a.children_recursive)
@@ -786,8 +823,11 @@ if MODE == "catalog":
     VIEW = {"wall": (-0.55, -1, 0.3), "floor": (-0.75, -1, 0.5), "ceil": (-0.6, -1, -0.5), "free": (-0.5, -1, 0.22)}
     renderable = [o for o in scene.objects if o.type in {"MESH", "FONT"}]
     (OUT / "glb").mkdir(exist_ok=True)
+    SPIN = len(ARGS) > 4 and ARGS[4] == "spin"      # spin: 회전 렌더만 (blend/glb 저장 안 함)
     blend = OUT / "objects.blend"
-    bpy.ops.wm.save_as_mainfile(filepath=str(blend))
+    if not SPIN:
+        bpy.ops.wm.save_as_mainfile(filepath=str(blend))
+    scene.eevee.taa_render_samples = 16
     for name, a, bd, kind in items:
         own = set(a.children_recursive)
         keep = own | set(bd.children_recursive)
@@ -806,23 +846,37 @@ if MODE == "catalog":
             lamp.location = c + Vector(v) * r
             lamp.rotation_euler = (c - lamp.location).to_track_quat("-Z", "Y").to_euler()
             lamp.data.size, lamp.data.energy = r * 1.2, e * r * r
+        if SPIN:
+            import json
+            import shutil
+            scene.render.resolution_x, scene.render.resolution_y = 640, 480
+            scene.render.image_settings.file_format = "JPEG"
+            scene.render.image_settings.quality = 86
+            sd = OUT / "spin" / name
+            if (sd / "meta.json").exists():
+                continue
+            sd.mkdir(parents=True, exist_ok=True)
+            base = math.atan2(d.x, -d.y)
+            azs = [math.radians(-60 + 10 * k) for k in range(13)] if kind == "wall" else \
+                [base + math.radians(15 * k) for k in range(24)]
+            els = {"wall": (-12, 12, 36), "floor": (7, 24, 44), "ceil": (-48, -30, -12), "free": (-18, 8, 32)}[kind]
+            for e, el in enumerate(els):
+                for k, ang in enumerate(azs):
+                    ce = math.cos(math.radians(el))
+                    dk = Vector((math.sin(ang) * ce, -math.cos(ang) * ce, math.sin(math.radians(el))))
+                    cam.location = c + dk * dist
+                    cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
+                    if (sd / f"e{e}_a{k:02d}.jpg").exists():
+                        continue
+                    scene.render.filepath = str(sd / f"e{e}_a{k:02d}.jpg")
+                    bpy.ops.render.render(write_still=True)
+            (sd / "meta.json").write_text(json.dumps({"az": len(azs), "el": 3, "loop": kind != "wall"}))
+            print("SPUN", name, flush=True)
+            continue
         scene.render.resolution_x, scene.render.resolution_y = 1200, 900
         scene.render.image_settings.file_format = "PNG"
         scene.render.filepath = str(OUT / f"{name}.png")
         bpy.ops.render.render(write_still=True)
-        scene.render.resolution_x, scene.render.resolution_y = 800, 600
-        scene.render.image_settings.file_format = "JPEG"
-        scene.render.image_settings.quality = 88
-        (OUT / "spin" / name).mkdir(parents=True, exist_ok=True)
-        base = math.atan2(d.x, -d.y)
-        elev = d.z / math.hypot(d.x, d.y)
-        for k in range(12):
-            ang = math.radians(-55 + 10 * k) if kind == "wall" else base + math.radians(30 * k)
-            dk = Vector((math.sin(ang), -math.cos(ang), elev)).normalized()
-            cam.location = c + dk * dist
-            cam.rotation_euler = (c - cam.location).to_track_quat("-Z", "Y").to_euler()
-            scene.render.filepath = str(OUT / "spin" / name / f"f{k:02d}.jpg")
-            bpy.ops.render.render(write_still=True)
         bpy.ops.object.select_all(action="DESELECT")
         for o in own:
             o.select_set(True)
@@ -834,7 +888,8 @@ if MODE == "catalog":
         print("OBJECT", name, [round(v, 3) for v in (hi - lo)])
     for o in renderable:
         o.hide_render = False
-    bpy.ops.wm.save_as_mainfile(filepath=str(blend))
+    if not SPIN:
+        bpy.ops.wm.save_as_mainfile(filepath=str(blend))
     print("DONE", COUNT, "seconds", round(time.time() - T0, 1))
     sys.exit(0)
 
@@ -909,7 +964,7 @@ a = place(asm("LabTable", props), (3.5, 3.05, 0), 90); lab_table(a)
 a = place(asm("Chair_Table", props), (2.85, 3.0, 0), 90); chair(a)
 
 # 오른쪽 벽 (x=RX, -X를 향함 -> -90도 회전: 로컬 -Y가 월드 -X)
-a = place(asm("AirPurifier", props), (RX - 0.32, 1.1, 0), -90); air_purifier(a)
+a = place(asm("AirPurifier", props), (RX - 0.4, 1.1, 0), -90); lectern(a)
 a = place(asm("OrangeCabinet", props), (RX - 0.26, 1.75, 0), -90); orange_cabinet(a)
 a = place(asm("Trunking_Right", props), (RX, 1.6, 1.0), -90); trunking(a, 2.4, (1.1,))
 
@@ -923,7 +978,7 @@ a = place(asm("CeilingFan", props), (3.1, 2.1, H)); ceiling_fan(a)
 
 # 복도 쪽 벽면 (y=-WT, -Y를 향함)
 yc = -WT - 0.005
-a = place(asm("RoomSign", props), (1.62, yc, 2.2), -90); room_sign(a)
+a = place(asm("RoomSign", props), (1.62, yc, 2.2), 90); room_sign(a)
 a = place(asm("DeptBoard", props), (5.45, yc, 1.62)); dept_board(a)
 a = place(asm("Switch_Corridor", props), (8.25, yc, 1.25)); switch_single(a)
 a = place(asm("ExtinguisherBox_Corridor", props), (9.15, yc, 0.75)); ext_box(a)
