@@ -15,7 +15,8 @@ T0 = time.time()
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
-scene.cycles.samples = 1
+scene.cycles.samples = 16          # 가는 무늬가 모아레로 깨지지 않게 픽셀당 여러 번 표본
+scene.cycles.use_denoising = False
 scene.render.bake.margin = 6
 
 
@@ -103,7 +104,8 @@ def bake_group(objs, tag):
         bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.003)
         bpy.ops.object.mode_set(mode="OBJECT")
         a = area(obj)
-        size = 4096 if a > 60 else 2048 if a > 6 else 1024 if a > 0.4 else 512
+        size = (4096 if a > 60 else 2048 if a > 6 else 1024 if a > 0.4 else 512) if MODE == "scene" else \
+            (4096 if a > 6 else 2048 if a > 0.5 else 1024)
         img = bpy.data.images.new(f"{tag}_{name}"[:60], size, size, alpha=False)
         nt = new.node_tree
         tex = nt.nodes.new("ShaderNodeTexImage")
