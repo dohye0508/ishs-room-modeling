@@ -16,7 +16,7 @@ def denoise(im, tile=512, pad=16):
     for y in range(0, h, tile):
         for x in range(0, w, tile):
             y0, x0, y1, x1 = max(0, y - pad), max(0, x - pad), min(h, y + tile + pad), min(w, x + tile + pad)
-            d = cv2.fastNlMeansDenoisingColored(np.ascontiguousarray(im[y0:y1, x0:x1]), None, H, H, 5, 15)
+            d = cv2.fastNlMeansDenoisingColored(np.ascontiguousarray(im[y0:y1, x0:x1]), None, H, H, 7, 21)
             out[y:min(h, y + tile), x:min(w, x + tile)] = d[y - y0:y - y0 + min(tile, h - y), x - x0:x - x0 + min(tile, w - x)]
     return out
 
@@ -35,10 +35,10 @@ for i, v in enumerate(views):
     if i in img_views:
         im = cv2.imdecode(np.frombuffer(chunk, np.uint8), cv2.IMREAD_COLOR)
         if im is not None and min(im.shape[:2]) >= 64:
+            if SCALE < 1 and min(im.shape[:2]) > 256:       # 먼저 줄이면 4픽셀 평균으로 노이즈가 절반이 된다
+                im = cv2.resize(im, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_AREA)
             if H > 0:
                 im = denoise(im)
-            if SCALE < 1 and min(im.shape[:2]) > 256:
-                im = cv2.resize(im, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_AREA)
             ok, enc = cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 90])
             chunk, n = enc.tobytes(), n + 1
             img_views[i]["mimeType"] = "image/jpeg"

@@ -19,7 +19,7 @@ for sid, name in ORDER:
     out_glb = assets / "3d" / f"space_{sid}.glb"
     if not out_glb.exists() or out_glb.stat().st_mtime < glb.stat().st_mtime:
         # 굽기 때 노이즈 제거를 못 하므로(메모리) 텍스처에서 지운다
-        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(out_glb), "9", "0.5"], check=True)
+        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(out_glb), "16", "0.5"], check=True)
     m = re.search(r"^START\s*=\s*\(([^)]*)\)", src.read_text(encoding="utf-8"), re.M)
     start = [float(v) for v in m.group(1).split(",")[:4]] if m else None
     renders = []
@@ -46,7 +46,7 @@ for zone in ("F1", "AV", "ST", "F2", "F3"):
         continue
     dst = assets / "3d" / f"building_{zone}.glb"
     if not dst.exists() or dst.stat().st_mtime < glb.stat().st_mtime:
-        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst), "9", "0.5"], check=True)
+        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst), "16", "0.5"], check=True)
     parts.append({"id": zone, "url": f"assets/3d/{dst.name}", "rot": 0, "t": [0, 0, 0]})
 # 방 안 가구: 따로 만든 공간에서 가구만 구운 GLB(out_3d_furn)를 평면의 방 자리에 놓는다 (회전°, x, y, z)
 S = 2.45
@@ -61,7 +61,7 @@ if parts:
             continue
         dst = assets / "3d" / f"furn_{sid}.glb"
         if not dst.exists() or dst.stat().st_mtime < glb.stat().st_mtime:
-            subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst), "9", "0.5"], check=True)
+            subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst), "16", "0.5"], check=True)
         parts.append({"id": "furn_" + sid, "url": f"assets/3d/{dst.name}", "rot": rot, "t": [round(tx, 3), round(ty, 3), round(tz, 3)], **({"s": [round(v, 4) for v in sc]} if sc else {})})
 for png in sorted((ROOT / "out_building").glob("Cam_*.png")):
     dst = assets / "scene" / f"building_{png.stem}.jpg"
@@ -69,7 +69,22 @@ for png in sorted((ROOT / "out_building").glob("Cam_*.png")):
         im = cv2.fastNlMeansDenoisingColored(cv2.imread(str(png)), None, 10, 10, 5, 15)
         Image.fromarray(im[:, :, ::-1]).save(dst, quality=88)
     shots.append({"name": png.stem, "src": f"assets/scene/{dst.name}"})
-bld = {"parts": parts, "extras": [], "start": [2.45, 2.45, -90], "renders": shots,
+# 문짝: 뷰어가 다가가면 열리는 문으로 그린다(굽지 않음). 닫아 둔 문(엘리베이터·설비실·바깥문)은 건물 쪽에 구워져 있다
+doors = []
+ref = ROOT / "ref" / "boxes.json"
+if parts and ref.exists():
+    for b in json.loads(ref.read_text(encoding="utf-8")):
+        n = b["name"].upper()
+        if b["kind"] != "door" or b.get("exit") or b.get("locked") or any(k in n for k in ("ELEVATOR", "EPS", "SHAFT", "STORE")):
+            continue
+        B = b["box"]
+        along_y = (B[1] - B[0]) < (B[5] - B[4])             # 참고 z 방향으로 뻗은 문 = Blender y 방향
+        w = (B[5] - B[4] if along_y else B[1] - B[0]) * S
+        doors.append({"c": [round((B[0] + B[1]) / 2 * S, 3), round(-(B[4] + B[5]) / 2 * S, 3), round(B[2] * S, 3)],
+                      "w": round(w, 3), "h": round((B[3] - B[2]) * S, 3), "along": "y" if along_y else "x",
+                      "kind": "padded" if "AV_ROOM" in n else "glass" if ("유리" in b.get("ko", "") or "MAIN" in n) else
+                              "dark" if str(b["floor"]) in ("1", "AV", "stair") else "wood"})
+bld = {"parts": parts, "extras": [], "start": [2.45, 2.45, -90], "renders": shots, "doors": doors,
        "poster": shots[0]["src"] if shots else None} if parts else None
 print("spaces:", [s["id"] for s in out], "| building parts:", [p["id"] for p in parts])
 

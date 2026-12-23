@@ -265,6 +265,60 @@ export function createLobbyWalk(host, url, options) {
     model.add(box);
     solids.push(box);
   }
+  // Doors: leaves hinged at the jamb. They are solid while shut, swing away from the walker on approach
+  // and close again behind. { c: [x, y, z] centre of the sill, w, h, along: "x" | "y", kind }
+  const DOOR_COLOR = { wood: "#a9783c", dark: "#4a3a30", padded: "#27314f", glass: "#6f8fa8" };
+  const leaves = [];
+  for (const d of (opts.doors || [])) {
+    const n = d.w > 1.45 ? 2 : 1, jamb = 0.07, lw = (d.w - 2 * jamb) / n, lh = d.h - jamb;
+    const ax = d.along === "x" ? new THREE.Vector3(1, 0, 0) : new THREE.Vector3(0, 0, -1);
+    const centre = new THREE.Vector3(d.c[0], d.c[2], -d.c[1]);
+    for (let k = 0; k < n; k++) {
+      const dir = k === 0 ? 1 : -1;                                   // this leaf runs along dir * ax from its hinge
+      const a = ax.clone().multiplyScalar(dir);
+      const pivot = new THREE.Group();
+      pivot.position.copy(centre).addScaledVector(ax, (k === 0 ? -1 : 1) * (d.w / 2 - jamb));
+      const base = Math.atan2(-a.z, a.x);
+      pivot.rotation.y = base;
+      const glass = d.kind === "glass";
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.01, lh, 0.045),
+        new THREE.MeshBasicMaterial({ color: DOOR_COLOR[d.kind] || DOOR_COLOR.wood, toneMapped: false, transparent: glass, opacity: glass ? 0.45 : 1 }));
+      leaf.position.set(lw / 2, lh / 2 + 0.01, 0);
+      pivot.add(leaf);
+      const trim = new THREE.MeshBasicMaterial({ color: d.kind === "padded" ? "#c9a24a" : "#c9cbcc", toneMapped: false });
+      for (const side of [-1, 1]) {
+        const pull = new THREE.Mesh(new THREE.BoxGeometry(0.03, d.kind === "padded" ? 0.7 : 0.16, 0.03), trim);
+        pull.position.set(lw - 0.12, 1.05, side * 0.045);
+        pivot.add(pull);
+      }
+      if (d.kind === "padded") {
+        const kick = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.01, 0.12, 0.05), trim);
+        kick.position.set(lw / 2, 0.07, 0);
+        pivot.add(kick);
+      }
+      model.add(pivot);
+      solids.push(leaf);
+      leaves.push({ pivot, leaf, base, angle: 0, target: 0, solid: true, centre, sill: d.c[2],
+                    out: new THREE.Vector3(a.z, 0, -a.x) });        // where the free edge goes for a positive swing
+    }
+  }
+  function updateDoors(dt) {
+    for (const L of leaves) {
+      const dx = camera.position.x - L.centre.x, dz = camera.position.z - L.centre.z;
+      const dist = Math.hypot(dx, dz), level = Math.abs(feet - L.sill) < 1.2;
+      if (level && dist < 1.9 && L.target === 0) {
+        L.target = (dx * L.out.x + dz * L.out.z > 0 ? -1 : 1) * 1.48;   // swing away from the walker
+        if (L.solid) { L.solid = false; const i = solids.indexOf(L.leaf); if (i >= 0) solids.splice(i, 1); }
+      } else if ((!level || dist > 2.8) && L.target !== 0) L.target = 0;
+      if (L.angle !== L.target) {
+        const step = 2.6 * dt, diff = L.target - L.angle;
+        L.angle = Math.abs(diff) <= step ? L.target : L.angle + Math.sign(diff) * step;
+        L.pivot.rotation.y = L.base + L.angle;
+        if (L.angle === 0 && !L.solid) { L.solid = true; solids.push(L.leaf); }
+      }
+    }
+  }
+
   parts.forEach((part, i) => {
     loader.load(part.url, (gltf) => {
       if (!alive) { disposeScene(gltf.scene); return; }
@@ -395,7 +449,7 @@ export function createLobbyWalk(host, url, options) {
     };
   }
 
-  const loop = runLoop(host, renderer, camera, (dt) => { advance(dt, currentInput()); renderer.render(scene, camera); });
+  const loop = runLoop(host, renderer, camera, (dt) => { advance(dt, currentInput()); updateDoors(dt); renderer.render(scene, camera); });
 
   return {
     camera,
@@ -406,7 +460,7 @@ export function createLobbyWalk(host, url, options) {
     // Deterministic stepping for checks: walk with the given input for `seconds`.
     simulate(input, seconds) {
       const base = { forward: 0, strafe: 0, left: false, right: false, run: false };
-      for (let t = 0; t < seconds; t += 1 / 60) advance(1 / 60, Object.assign(base, input));
+      for (let t = 0; t < seconds; t += 1 / 60) { advance(1 / 60, Object.assign(base, input)); updateDoors(1 / 60); }
       renderer.render(scene, camera);
       return this.pos();
     },

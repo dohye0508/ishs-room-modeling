@@ -70,7 +70,7 @@ if (lobby.glb) {
 // The whole building: every space placed in one frame and joined by doors and stairs. It comes first.
 const building = window.VIEWER_BUILDING;
 if (building && building.parts && building.parts.length) {
-  SPACES.unshift({ id: "building", name: "건물 전체", parts: building.parts, extras: building.extras,
+  SPACES.unshift({ id: "building", name: "건물 전체", parts: building.parts, extras: building.extras, doors: building.doors,
                    poster: building.poster || lobby.poster, renders: building.renders || [], start: building.start });
 }
 
@@ -100,8 +100,8 @@ function startWalk() {
   if (walk) { walk.setActive(true); return; }
   const sp = SPACES[spaceIndex];
   if (sp.poster) walkLayer.appendChild(el("img", { src: sp.poster, alt: "" }));
-  walk = createLobbyWalk(walkLayer, sp.parts || sp.glb, { start: sp.start, label: sp.name, extras: sp.extras });
-  walkLayer.appendChild(el("p", { className: "hint", textContent: "WASD 이동 · 마우스 시선" }));
+  walk = createLobbyWalk(walkLayer, sp.parts || sp.glb, { start: sp.start, label: sp.name, extras: sp.extras, doors: sp.doors });
+  walkLayer.appendChild(el("p", { className: "hint", textContent: sp.doors && sp.doors.length ? "WASD 이동 · 마우스 시선 · 문은 다가가면 열림" : "WASD 이동 · 마우스 시선" }));
   window.__viewer = Object.assign(window.__viewer || {}, {
     pos: () => walk.pos(), heading: () => walk.heading(), loaded: () => walk.loaded(), feet: () => walk.feet(),
     simulate: (input, seconds) => walk.simulate(input, seconds)
