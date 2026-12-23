@@ -1,0 +1,363 @@
+// Real-time 3D views: an orbiting object viewer and a first-person walk through the lobby.
+// Blender exports glTF with +Y up, so Blender (x, y, z) is three (x, z, -y).
+import * as THREE from "three";
+import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
+import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
+
+const loader = new GLTFLoader();
+
+function makeRenderer(host, label) {
+  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.outputColorSpace = THREE.SRGBColorSpace;
+  const canvas = renderer.domElement;
+  canvas.tabIndex = 0;
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", label);
+  host.appendChild(canvas);
+  return renderer;
+}
+
+function roomEnvironment(renderer) {
+  const pmrem = new THREE.PMREMGenerator(renderer);
+  const texture = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+  pmrem.dispose();
+  return texture;
+}
+
+function disposeScene(root) {
+  root.traverse((o) => {
+    if (o.geometry) o.geometry.dispose();
+    const mats = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : [];
+    for (const m of mats) {
+      for (const key in m) if (m[key] && m[key].isTexture) m[key].dispose();
+      m.dispose();
+    }
+  });
+}
+
+// Keeps the drawing buffer matched to the host box and runs `frame(dt)` only while the canvas is on screen.
+function runLoop(host, renderer, camera, frame) {
+  let raf = 0, last = 0, alive = true, paused = false, onScreen = true;
+  function resize() {
+    const w = host.clientWidth, h = host.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+  }
+  const ro = new ResizeObserver(resize);
+  ro.observe(host);
+  const io = new IntersectionObserver((entries) => { onScreen = entries[0].isIntersecting; kick(); });
+  io.observe(host);
+  function tick(now) {
+    raf = 0;
+    if (!alive || paused || !onScreen || document.hidden) return;
+    const dt = Math.min(0.05, (now - last) / 1000 || 0.016);
+    last = now;
+    frame(dt);
+    raf = requestAnimationFrame(tick);
+  }
+  function kick() { if (!raf && alive && !paused) { last = performance.now(); raf = requestAnimationFrame(tick); } }
+  document.addEventListener("visibilitychange", kick);
+  resize();
+  kick();
+  return {
+    resize,
+    pause() { paused = true; cancelAnimationFrame(raf); raf = 0; },
+    resume() { paused = false; resize(); kick(); },
+    stop() {
+      alive = false;
+      cancelAnimationFrame(raf);
+      ro.disconnect();
+      io.disconnect();
+      document.removeEventListener("visibilitychange", kick);
+    }
+  };
+}
+
+// ---- object: orbit, zoom -----------------------------------------------------------------------------
+// kind: "wall" (open back, so the orbit stays in front), "ceil" (seen from below) or anything else.
+export function createObjectView(host, url, kind, onReady) {
+  const renderer = makeRenderer(host, "드래그해서 돌려 보기");
+  renderer.toneMapping = THREE.AgXToneMapping;
+  renderer.toneMappingExposure = 1.15;
+  const canvas = renderer.domElement;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0x8d9195);
+  const env = roomEnvironment(renderer);
+  scene.environment = env;
+  const key = new THREE.DirectionalLight(0xffffff, 1.6);
+  scene.add(key, new THREE.AmbientLight(0xffffff, 0.25));
+  const camera = new THREE.PerspectiveCamera(32, 4 / 3, 0.01, 100);
+  const controls = new OrbitControls(camera, canvas);
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.enablePan = false;
+  controls.rotateSpeed = 0.9;
+  controls.zoomSpeed = 0.9;
+  let model = null, alive = true;
+
+  loader.load(url, (gltf) => {
+    if (!alive) { disposeScene(gltf.scene); return; }
+    model = gltf.scene;
+    scene.add(model);
+    const box = new THREE.Box3().setFromObject(model);
+    const center = box.getCenter(new THREE.Vector3());
+    const radius = Math.max(box.getSize(new THREE.Vector3()).length() / 2, 0.01);
+    const narrow = Math.max(1, 1 / Math.max(host.clientWidth / Math.max(host.clientHeight, 1), 0.4));   // tall pane: step back
+    const dist = radius / Math.sin(THREE.MathUtils.degToRad(camera.fov / 2)) * 1.08 * Math.min(narrow, 1.7);
+    const dir = new THREE.Vector3(-0.55, kind === "ceil" ? -0.5 : kind === "wall" ? 0.25 : 0.42, 1).normalize();
+    camera.position.copy(center).addScaledVector(dir, dist);
+    camera.near = dist / 100;
+    camera.far = dist * 20;
+    camera.updateProjectionMatrix();
+    controls.target.copy(center);
+    controls.minDistance = radius * 0.7;
+    controls.maxDistance = dist * 2.2;
+    controls.minPolarAngle = 0.12;
+    controls.maxPolarAngle = Math.PI - 0.12;
+    if (kind === "wall") { controls.minAzimuthAngle = -1.4; controls.maxAzimuthAngle = 1.4; }
+    key.position.copy(center).add(new THREE.Vector3(-1.2, kind === "ceil" ? -1.4 : 1.8, 2).multiplyScalar(radius * 3));
+    key.target.position.copy(center);
+    scene.add(key.target);
+    controls.update();
+    canvas.classList.add("ready");
+    if (onReady) onReady();
+  }, undefined, (err) => { console.warn("model failed to load", url, err); });
+
+  canvas.addEventListener("pointerdown", () => canvas.classList.add("grabbing"));
+  const up = () => canvas.classList.remove("grabbing");
+  window.addEventListener("pointerup", up);
+
+  const loop = runLoop(host, renderer, camera, () => { controls.update(); renderer.render(scene, camera); });
+
+  return {
+    camera, controls,
+    // Arrow keys: a small turn, like a drag.
+    nudge(dx, dy) {
+      const offset = camera.position.clone().sub(controls.target);
+      const s = new THREE.Spherical().setFromVector3(offset);
+      s.theta = THREE.MathUtils.clamp(s.theta + dx * 0.16, controls.minAzimuthAngle, controls.maxAzimuthAngle);
+      s.phi = THREE.MathUtils.clamp(s.phi + dy * 0.12, controls.minPolarAngle, controls.maxPolarAngle);
+      camera.position.copy(controls.target).add(offset.setFromSpherical(s));
+    },
+    destroy() {
+      alive = false;
+      loop.stop();
+      window.removeEventListener("pointerup", up);
+      controls.dispose();
+      if (model) disposeScene(model);
+      env.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+    }
+  };
+}
+
+// ---- lobby: first-person walk ------------------------------------------------------------------------
+const EYE = 1.55, WALK = 1.6, RUN = 3.2, REACH = 0.35;
+const RAY_HEIGHTS = [0.3, 0.9, 1.45];
+
+export function createLobbyWalk(host, url, onReady) {
+  const renderer = makeRenderer(host, "로비 걸어 보기");
+  renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = 1.05;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const canvas = renderer.domElement;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color(0xbfd3e6);
+  const env = roomEnvironment(renderer);
+  scene.environment = env;
+  scene.add(new THREE.HemisphereLight(0xffffff, 0xd6d1c8, 1.15));
+  // Sunlight comes in through the glass wall from the courtyard (Blender -X / +Y side).
+  const sun = new THREE.DirectionalLight(0xfff1dc, 2.0);
+  sun.position.set(-9, 7, -10);
+  sun.target.position.set(7, 0, -5.5);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(2048, 2048);
+  sun.shadow.bias = -0.0004;
+  sun.shadow.normalBias = 0.03;
+  scene.add(sun, sun.target);
+
+  const camera = new THREE.PerspectiveCamera(72, 4 / 3, 0.05, 120);
+  camera.rotation.order = "YXZ";
+  camera.position.set(7.6, EYE, -4.6);
+  let yaw = 0, pitch = 0;                 // yaw 0 looks along three -Z (Blender +Y, the lounge)
+  const solids = [];
+  const bounds = new THREE.Box3();
+  const ray = new THREE.Raycaster();
+  const origin = new THREE.Vector3(), dirv = new THREE.Vector3();
+  let model = null, alive = true, loaded = false, moved = false;
+
+  loader.load(url, (gltf) => {
+    if (!alive) { disposeScene(gltf.scene); return; }
+    model = gltf.scene;
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      const clear = mats.some((m) => m.transparent || m.opacity < 1);
+      const glow = mats.some((m) => m.emissive && (m.emissive.r + m.emissive.g + m.emissive.b) > 0.05);
+      o.castShadow = !clear && !glow;
+      o.receiveShadow = !glow;
+      for (const m of mats) { m.envMapIntensity = 0.35; if (clear) m.depthWrite = false; }
+      solids.push(o);
+    });
+    scene.add(model);
+    bounds.setFromObject(model);
+    // Fit the shadow frustum to the model.
+    const c = bounds.getCenter(new THREE.Vector3()), r = bounds.getSize(new THREE.Vector3()).length() / 2;
+    sun.target.position.set(c.x, 0, c.z);
+    sun.position.set(c.x - 0.75 * r, 0.6 * r, c.z - 0.55 * r);
+    const sc = sun.shadow.camera;
+    sc.left = sc.bottom = -r; sc.right = sc.top = r; sc.near = 0.1; sc.far = r * 3;
+    sc.updateProjectionMatrix();
+    loaded = true;
+    canvas.classList.add("ready");
+    if (onReady) onReady();
+  }, undefined, (err) => { console.warn("lobby failed to load", url, err); });
+
+  // -- look
+  function look(dx, dy, scale) {
+    yaw -= dx * scale;
+    pitch = THREE.MathUtils.clamp(pitch - dy * scale, -1.25, 1.25);
+  }
+  const locked = () => document.pointerLockElement === canvas;
+  let drag = null;
+  canvas.addEventListener("pointerdown", (e) => {
+    canvas.focus({ preventScroll: true });
+    if (locked()) return;
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, travel: 0, mouse: e.pointerType === "mouse" };
+    canvas.setPointerCapture(e.pointerId);
+  });
+  canvas.addEventListener("pointermove", (e) => {
+    if (locked()) { look(e.movementX, e.movementY, 0.0022); return; }
+    if (!drag || e.pointerId !== drag.id) return;
+    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+    drag.travel += Math.abs(dx) + Math.abs(dy);
+    drag.x = e.clientX; drag.y = e.clientY;
+    look(-dx, -dy, 0.0042);             // dragging pulls the view along with the finger
+  });
+  function endDrag(e) {
+    if (!drag || e.pointerId !== drag.id) return;
+    const click = drag.mouse && drag.travel < 5;
+    drag = null;
+    if (click && canvas.requestPointerLock) {
+      try { const p = canvas.requestPointerLock(); if (p && p.catch) p.catch(() => {}); } catch (err) { /* drag look still works */ }
+    }
+  }
+  canvas.addEventListener("pointerup", endDrag);
+  canvas.addEventListener("pointercancel", endDrag);
+
+  // -- move
+  const keys = new Set();
+  const MOVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight"];
+  let active = true;
+  function onKey(e) {
+    if (!active || e.altKey || e.ctrlKey || e.metaKey || MOVE_KEYS.indexOf(e.code) < 0) return;
+    if (e.type === "keydown") { keys.add(e.code); if (e.code.indexOf("Arrow") === 0) e.preventDefault(); }
+    else keys.delete(e.code);
+  }
+  const clearKeys = () => keys.clear();
+  window.addEventListener("keydown", onKey);
+  window.addEventListener("keyup", onKey);
+  window.addEventListener("blur", clearKeys);
+
+  // Touch joystick (left thumb moves, the rest of the canvas looks).
+  const stick = document.createElement("div");
+  stick.className = "stick";
+  const knob = document.createElement("i");
+  stick.appendChild(knob);
+  host.appendChild(stick);
+  const joy = { id: null, x: 0, y: 0 };
+  function joyMove(e) {
+    const r = stick.getBoundingClientRect(), half = r.width / 2;
+    let x = (e.clientX - r.left - half) / half, y = (e.clientY - r.top - half) / half;
+    const len = Math.hypot(x, y);
+    if (len > 1) { x /= len; y /= len; }
+    joy.x = x; joy.y = y;
+    knob.style.transform = "translate(" + x * half * 0.6 + "px," + y * half * 0.6 + "px)";
+  }
+  stick.addEventListener("pointerdown", (e) => { joy.id = e.pointerId; stick.setPointerCapture(e.pointerId); joyMove(e); e.preventDefault(); });
+  stick.addEventListener("pointermove", (e) => { if (e.pointerId === joy.id) joyMove(e); });
+  function joyEnd(e) { if (e.pointerId !== joy.id) return; joy.id = null; joy.x = joy.y = 0; knob.style.transform = ""; }
+  stick.addEventListener("pointerup", joyEnd);
+  stick.addEventListener("pointercancel", joyEnd);
+
+  // True when something solid is within reach along a horizontal direction.
+  function blocked(dx, dz, reach) {
+    dirv.set(dx, 0, dz).normalize();
+    ray.far = reach;
+    for (const h of RAY_HEIGHTS) {
+      origin.set(camera.position.x, h, camera.position.z);
+      ray.set(origin, dirv);
+      if (ray.intersectObjects(solids, false).length) return true;
+    }
+    return false;
+  }
+  function advance(dt, input) {
+    const turn = (input.left ? 1 : 0) - (input.right ? 1 : 0);
+    yaw += turn * 1.9 * dt;
+    let f = input.forward, s = input.strafe;
+    const mag = Math.hypot(f, s);
+    if (mag > 1) { f /= mag; s /= mag; }
+    if (mag > 0.01 && loaded) {
+      const speed = (input.run ? RUN : WALK) * dt;
+      const sin = Math.sin(yaw), cos = Math.cos(yaw);
+      const dx = (-sin * f + cos * s) * speed, dz = (-cos * f - sin * s) * speed;
+      // Each axis is tested on its own, so walking into a wall at an angle slides along it.
+      if (dx && !blocked(Math.sign(dx), 0, REACH + Math.abs(dx))) camera.position.x += dx;
+      if (dz && !blocked(0, Math.sign(dz), REACH + Math.abs(dz))) camera.position.z += dz;
+      camera.position.x = THREE.MathUtils.clamp(camera.position.x, bounds.min.x + REACH, bounds.max.x - REACH);
+      camera.position.z = THREE.MathUtils.clamp(camera.position.z, bounds.min.z + REACH, bounds.max.z - REACH);
+      if (!moved) { moved = true; host.classList.add("moved"); }
+    }
+    camera.position.y = EYE;
+    camera.rotation.set(pitch, yaw, 0);
+  }
+  function currentInput() {
+    return {
+      forward: (keys.has("KeyW") || keys.has("ArrowUp") ? 1 : 0) - (keys.has("KeyS") || keys.has("ArrowDown") ? 1 : 0) - joy.y,
+      strafe: (keys.has("KeyD") ? 1 : 0) - (keys.has("KeyA") ? 1 : 0) + joy.x,
+      left: keys.has("ArrowLeft"), right: keys.has("ArrowRight"),
+      run: keys.has("ShiftLeft") || keys.has("ShiftRight")
+    };
+  }
+
+  const loop = runLoop(host, renderer, camera, (dt) => { advance(dt, currentInput()); renderer.render(scene, camera); });
+
+  return {
+    camera,
+    pos() { return [+camera.position.x.toFixed(3), +camera.position.y.toFixed(3), +camera.position.z.toFixed(3)]; },
+    heading() { return [+yaw.toFixed(3), +pitch.toFixed(3)]; },
+    loaded() { return loaded; },
+    // Deterministic stepping for checks: walk with the given input for `seconds`.
+    simulate(input, seconds) {
+      const base = { forward: 0, strafe: 0, left: false, right: false, run: false };
+      for (let t = 0; t < seconds; t += 1 / 60) advance(1 / 60, Object.assign(base, input));
+      renderer.render(scene, camera);
+      return this.pos();
+    },
+    setActive(on) {
+      active = on;
+      if (on) loop.resume(); else { keys.clear(); if (locked()) document.exitPointerLock(); loop.pause(); }
+    },
+    destroy() {
+      alive = false;
+      loop.stop();
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keyup", onKey);
+      window.removeEventListener("blur", clearKeys);
+      if (locked()) document.exitPointerLock();
+      if (model) disposeScene(model);
+      env.dispose();
+      renderer.dispose();
+      renderer.forceContextLoss();
+      canvas.remove();
+      stick.remove();
+    }
+  };
+}

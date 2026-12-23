@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>ISHS EX-CAD 모델링 뷰어</title>
-<meta name="claude:search" content="EX-CAD로 만든 3D 모델을 확인하는 뷰어. 오브젝트 카드를 눌러 모델을 상하좌우로 돌려 보며 원본 사진과 비교하고, 로비 장면을 둘러본다. 어두운 배경의 갤러리형 페이지.">
+<meta name="claude:search" content="EX-CAD로 만든 3D 모델을 확인하는 뷰어. 오브젝트 카드를 눌러 3D 모델을 자유롭게 돌려 보며 원본 사진과 비교하고, 로비 안을 1인칭으로 걸어 다닌다. 어두운 배경의 갤러리형 페이지.">
 <link rel="icon" href="assets/logo.png">
 <link rel="stylesheet" href="style.css">
 </head>
@@ -52,6 +52,9 @@
 
 <script src="catalog.js"></script>
 <script src="data.js"></script>
-<script src="app.js"></script>
+<script type="importmap">
+{ "imports": { "three": "./vendor/three.module.min.js", "three/addons/": "./vendor/jsm/" } }
+</script>
+<script type="module" src="app.js"></script>
 </body>
 </html>

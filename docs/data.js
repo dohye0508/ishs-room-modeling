@@ -5,453 +5,191 @@ window.VIEWER_DATA = {
                         "id":  "01_VentController",
                         "num":  "01",
                         "hero":  "assets/obj/01_VentController.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/01_VentController_e0.jpg",
-                                                    "assets/spin/01_VentController_e1.jpg",
-                                                    "assets/spin/01_VentController_e2.jpg"
-                                                ],
-                                     "az":  25,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/01_VentController.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_00.jpg"
                     },
                     {
                         "id":  "02_Switch_AllOff",
                         "num":  "02",
                         "hero":  "assets/obj/02_Switch_AllOff.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/02_Switch_AllOff_e0.jpg",
-                                                    "assets/spin/02_Switch_AllOff_e1.jpg",
-                                                    "assets/spin/02_Switch_AllOff_e2.jpg"
-                                                ],
-                                     "az":  25,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/02_Switch_AllOff.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_00.jpg"
                     },
                     {
                         "id":  "03_Switch_Quad",
                         "num":  "03",
                         "hero":  "assets/obj/03_Switch_Quad.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/03_Switch_Quad_e0.jpg",
-                                                    "assets/spin/03_Switch_Quad_e1.jpg",
-                                                    "assets/spin/03_Switch_Quad_e2.jpg"
-                                                ],
-                                     "az":  25,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/03_Switch_Quad.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_00.jpg"
                     },
                     {
                         "id":  "04_Switch_Single",
                         "num":  "04",
                         "hero":  "assets/obj/04_Switch_Single.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/04_Switch_Single_e0.jpg",
-                                                    "assets/spin/04_Switch_Single_e1.jpg",
-                                                    "assets/spin/04_Switch_Single_e2.jpg"
-                                                ],
-                                     "az":  25,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/04_Switch_Single.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_02.jpg"
                     },
                     {
                         "id":  "05_EvacuationMap",
                         "num":  "05",
                         "hero":  "assets/obj/05_EvacuationMap.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/05_EvacuationMap_e0.jpg",
-                                                    "assets/spin/05_EvacuationMap_e1.jpg",
-                                                    "assets/spin/05_EvacuationMap_e2.jpg"
-                                                ],
-                                     "az":  13,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  4
-                                 },
+                        "glb":  "assets/3d/05_EvacuationMap.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_00.jpg"
                     },
                     {
                         "id":  "06_ACController",
                         "num":  "06",
                         "hero":  "assets/obj/06_ACController.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/06_ACController_e0.jpg",
-                                                    "assets/spin/06_ACController_e1.jpg",
-                                                    "assets/spin/06_ACController_e2.jpg"
-                                                ],
-                                     "az":  13,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  4
-                                 },
+                        "glb":  "assets/3d/06_ACController.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_01.jpg"
                     },
                     {
                         "id":  "07_ExtinguisherBox",
                         "num":  "07",
                         "hero":  "assets/obj/07_ExtinguisherBox.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/07_ExtinguisherBox_e0.jpg",
-                                                    "assets/spin/07_ExtinguisherBox_e1.jpg",
-                                                    "assets/spin/07_ExtinguisherBox_e2.jpg"
-                                                ],
-                                     "az":  13,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  4
-                                 },
+                        "glb":  "assets/3d/07_ExtinguisherBox.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_06b.jpg"
                     },
                     {
                         "id":  "08_DeptBoard",
                         "num":  "08",
                         "hero":  "assets/obj/08_DeptBoard.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/08_DeptBoard_e0.jpg",
-                                                    "assets/spin/08_DeptBoard_e1.jpg",
-                                                    "assets/spin/08_DeptBoard_e2.jpg"
-                                                ],
-                                     "az":  25,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/08_DeptBoard.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_05.jpg"
                     },
                     {
                         "id":  "09_RoomSign",
                         "num":  "09",
                         "hero":  "assets/obj/09_RoomSign.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/09_RoomSign_e0.jpg",
-                                                    "assets/spin/09_RoomSign_e1.jpg",
-                                                    "assets/spin/09_RoomSign_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/09_RoomSign.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_11.jpg"
                     },
                     {
                         "id":  "10_Outlet_Trunking",
                         "num":  "10",
                         "hero":  "assets/obj/10_Outlet_Trunking.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/10_Outlet_Trunking_e0.jpg",
-                                                    "assets/spin/10_Outlet_Trunking_e1.jpg",
-                                                    "assets/spin/10_Outlet_Trunking_e2.jpg"
-                                                ],
-                                     "az":  25,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/10_Outlet_Trunking.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_13.jpg"
                     },
                     {
                         "id":  "11_Whiteboard_Projector",
                         "num":  "11",
                         "hero":  "assets/obj/11_Whiteboard_Projector.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/11_Whiteboard_Projector_e0.jpg",
-                                                    "assets/spin/11_Whiteboard_Projector_e1.jpg",
-                                                    "assets/spin/11_Whiteboard_Projector_e2.jpg"
-                                                ],
-                                     "az":  25,
-                                     "el":  3,
-                                     "loop":  false,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/11_Whiteboard_Projector.glb",
+                        "kind":  "wall",
                         "ref":  "assets/ref/ref_09.jpg"
                     },
                     {
                         "id":  "12_Door_EPS",
                         "num":  "12",
                         "hero":  "assets/obj/12_Door_EPS.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/12_Door_EPS_e0.jpg",
-                                                    "assets/spin/12_Door_EPS_e1.jpg",
-                                                    "assets/spin/12_Door_EPS_e2.jpg"
-                                                ],
-                                     "az":  36,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  6
-                                 },
+                        "glb":  "assets/3d/12_Door_EPS.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_03.jpg"
                     },
                     {
                         "id":  "13_Door_Wood",
                         "num":  "13",
                         "hero":  "assets/obj/13_Door_Wood.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/13_Door_Wood_e0.jpg",
-                                                    "assets/spin/13_Door_Wood_e1.jpg",
-                                                    "assets/spin/13_Door_Wood_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/13_Door_Wood.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_17.jpg"
                     },
                     {
                         "id":  "14_Window_Interior",
                         "num":  "14",
                         "hero":  "assets/obj/14_Window_Interior.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/14_Window_Interior_e0.jpg",
-                                                    "assets/spin/14_Window_Interior_e1.jpg",
-                                                    "assets/spin/14_Window_Interior_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/14_Window_Interior.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_07.jpg"
                     },
                     {
                         "id":  "15_Window_Blind",
                         "num":  "15",
                         "hero":  "assets/obj/15_Window_Blind.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/15_Window_Blind_e0.jpg",
-                                                    "assets/spin/15_Window_Blind_e1.jpg",
-                                                    "assets/spin/15_Window_Blind_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/15_Window_Blind.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_15.jpg"
                     },
                     {
                         "id":  "16_Chair",
                         "num":  "16",
                         "hero":  "assets/obj/16_Chair.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/16_Chair_e0.jpg",
-                                                    "assets/spin/16_Chair_e1.jpg",
-                                                    "assets/spin/16_Chair_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/16_Chair.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_12.jpg"
                     },
                     {
                         "id":  "17_LabTable",
                         "num":  "17",
                         "hero":  "assets/obj/17_LabTable.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/17_LabTable_e0.jpg",
-                                                    "assets/spin/17_LabTable_e1.jpg",
-                                                    "assets/spin/17_LabTable_e2.jpg"
-                                                ],
-                                     "az":  36,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  6
-                                 },
+                        "glb":  "assets/3d/17_LabTable.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_16.jpg"
                     },
                     {
                         "id":  "18_SinkCounter",
                         "num":  "18",
                         "hero":  "assets/obj/18_SinkCounter.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/18_SinkCounter_e0.jpg",
-                                                    "assets/spin/18_SinkCounter_e1.jpg",
-                                                    "assets/spin/18_SinkCounter_e2.jpg"
-                                                ],
-                                     "az":  36,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  6
-                                 },
+                        "glb":  "assets/3d/18_SinkCounter.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_13.jpg"
                     },
                     {
                         "id":  "19_WaterPurifier",
                         "num":  "19",
                         "hero":  "assets/obj/19_WaterPurifier.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/19_WaterPurifier_e0.jpg",
-                                                    "assets/spin/19_WaterPurifier_e1.jpg",
-                                                    "assets/spin/19_WaterPurifier_e2.jpg"
-                                                ],
-                                     "az":  36,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  6
-                                 },
+                        "glb":  "assets/3d/19_WaterPurifier.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_04.jpg"
                     },
                     {
                         "id":  "20_Lectern",
                         "num":  "20",
                         "hero":  "assets/obj/20_Lectern.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/20_Lectern_e0.jpg",
-                                                    "assets/spin/20_Lectern_e1.jpg",
-                                                    "assets/spin/20_Lectern_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/20_Lectern.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_14.jpg"
                     },
                     {
                         "id":  "21_OrangeCabinet",
                         "num":  "21",
                         "hero":  "assets/obj/21_OrangeCabinet.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/21_OrangeCabinet_e0.jpg",
-                                                    "assets/spin/21_OrangeCabinet_e1.jpg",
-                                                    "assets/spin/21_OrangeCabinet_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/21_OrangeCabinet.glb",
+                        "kind":  "free",
                         "ref":  "assets/ref/ref_14.jpg"
                     },
                     {
                         "id":  "22_LEDPanel",
                         "num":  "22",
                         "hero":  "assets/obj/22_LEDPanel.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/22_LEDPanel_e0.jpg",
-                                                    "assets/spin/22_LEDPanel_e1.jpg",
-                                                    "assets/spin/22_LEDPanel_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/22_LEDPanel.glb",
+                        "kind":  "ceil",
                         "ref":  "assets/ref/ref_08.jpg"
                     },
                     {
                         "id":  "23_CeilingFan",
                         "num":  "23",
                         "hero":  "assets/obj/23_CeilingFan.jpg",
-                        "spin":  {
-                                     "sheets":  [
-                                                    "assets/spin/23_CeilingFan_e0.jpg",
-                                                    "assets/spin/23_CeilingFan_e1.jpg",
-                                                    "assets/spin/23_CeilingFan_e2.jpg"
-                                                ],
-                                     "az":  24,
-                                     "el":  3,
-                                     "loop":  true,
-                                     "cw":  640,
-                                     "ch":  480,
-                                     "cols":  5
-                                 },
+                        "glb":  "assets/3d/23_CeilingFan.glb",
+                        "kind":  "ceil",
                         "ref":  "assets/ref/ref_10.jpg"
                     }
                 ],
     "lobby":  {
                   "photo":  "assets/ref/lobby360.jpg",
-                  "spin":  {
-                               "sheets":  [
-                                              "assets/spin/lobby_e0.jpg"
-                                          ],
-                               "az":  36,
-                               "el":  1,
-                               "loop":  true,
-                               "cw":  800,
-                               "ch":  600,
-                               "cols":  6
-                           },
+                  "glb":  "assets/3d/lobby.glb",
+                  "poster":  "assets/scene/lobby_Cam_Lounge.jpg",
                   "renders":  [
                                   {
                                       "name":  "Cam_Overview",
