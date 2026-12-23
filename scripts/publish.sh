@@ -8,7 +8,7 @@ mkdir -p $R/models/spaces $R/scripts/spaces
 cp out_3d_spaces/*.glb $R/models/spaces/
 cp kit.py build_space.py render_space.py run_space.sh bake_space.sh bake_glb.py make_spaces.py queue.sh publish.sh KIT.md $R/scripts/
 cp spaces/*.py $R/scripts/spaces/
-cd $R && git add -A && git commit -q -m "$1
+cd $R && git add -A 2>/dev/null && git commit -q -m "$1
 
 Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>" && git push -q 2>/dev/null
 H=$(git rev-parse HEAD)

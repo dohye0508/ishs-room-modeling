@@ -1,5 +1,5 @@
 # 구워진 공간(out_3d_spaces/*.glb)과 미리보기 렌더를 뷰어 자산으로 옮기고 viewer/spaces.js 를 쓴다.
-import json, re, shutil
+import subprocess, sys, cv2, json, re, shutil
 from pathlib import Path
 from PIL import Image
 
@@ -16,14 +16,19 @@ for sid, name in ORDER:
     src = ROOT / "spaces" / f"{sid}.py"
     if not glb.exists() or not src.exists():
         continue
-    shutil.copyfile(glb, assets / "3d" / f"space_{sid}.glb")
+    out_glb = assets / "3d" / f"space_{sid}.glb"
+    if not out_glb.exists() or out_glb.stat().st_mtime < glb.stat().st_mtime:
+        # 굽기 때 노이즈 제거를 못 하므로(메모리) 텍스처에서 지운다
+        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(out_glb)], check=True)
     m = re.search(r"^START\s*=\s*\(([^)]*)\)", src.read_text(encoding="utf-8"), re.M)
     start = [float(v) for v in m.group(1).split(",")[:4]] if m else None
     renders = []
     pngs = sorted((ROOT / "out_spaces" / sid).glob("Cam_*.png"), key=lambda p: ("Overview" not in p.name, p.name))
     for png in pngs:
         dst = assets / "scene" / f"{sid}_{png.stem}.jpg"
-        Image.open(png).convert("RGB").save(dst, quality=85)
+        if not dst.exists() or dst.stat().st_mtime < png.stat().st_mtime:
+            im = cv2.fastNlMeansDenoisingColored(cv2.imread(str(png)), None, 10, 10, 5, 15)
+            Image.fromarray(im[:, :, ::-1]).save(dst, quality=88)
         renders.append({"name": png.stem, "src": f"assets/scene/{dst.name}"})
     poster = next((r["src"] for r in renders if "Overview" not in r["name"]), renders[0]["src"] if renders else None)
     out.append({"id": sid, "name": name, "glb": f"assets/3d/space_{sid}.glb", "poster": poster, "renders": renders,
