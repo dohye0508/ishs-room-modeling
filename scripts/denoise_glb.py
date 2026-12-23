@@ -6,6 +6,7 @@ import numpy as np, cv2
 
 src, dst = sys.argv[1], sys.argv[2]
 H = float(sys.argv[3]) if len(sys.argv) > 3 else 9
+SCALE = float(sys.argv[4]) if len(sys.argv) > 4 else 1.0     # 텍스처를 줄여 브라우저 메모리를 아낀다
 
 
 def denoise(im, tile=512, pad=16):
@@ -34,7 +35,10 @@ for i, v in enumerate(views):
     if i in img_views:
         im = cv2.imdecode(np.frombuffer(chunk, np.uint8), cv2.IMREAD_COLOR)
         if im is not None and min(im.shape[:2]) >= 64:
-            im = denoise(im)
+            if H > 0:
+                im = denoise(im)
+            if SCALE < 1 and min(im.shape[:2]) > 256:
+                im = cv2.resize(im, None, fx=SCALE, fy=SCALE, interpolation=cv2.INTER_AREA)
             ok, enc = cv2.imencode(".jpg", im, [cv2.IMWRITE_JPEG_QUALITY, 90])
             chunk, n = enc.tobytes(), n + 1
             img_views[i]["mimeType"] = "image/jpeg"

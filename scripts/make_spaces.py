@@ -19,7 +19,7 @@ for sid, name in ORDER:
     out_glb = assets / "3d" / f"space_{sid}.glb"
     if not out_glb.exists() or out_glb.stat().st_mtime < glb.stat().st_mtime:
         # 굽기 때 노이즈 제거를 못 하므로(메모리) 텍스처에서 지운다
-        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(out_glb)], check=True)
+        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(out_glb), "9", "0.5"], check=True)
     m = re.search(r"^START\s*=\s*\(([^)]*)\)", src.read_text(encoding="utf-8"), re.M)
     start = [float(v) for v in m.group(1).split(",")[:4]] if m else None
     renders = []
@@ -37,13 +37,16 @@ for sid, name in ORDER:
 
 # ---- 건물 전체: 참고 평면으로 만든 한 건물(build_building.py)을 구역별 GLB 로 싣는다. 로비가 있는 1층이 먼저
 parts, shots = [], []
+lob_src, lob_dst = ROOT / "out_3d" / "lobby.glb", assets / "3d" / "lobby.glb"      # 로비도 텍스처를 절반으로
+if lob_src.exists() and (not lob_dst.exists() or lob_dst.stat().st_size > 0.6 * lob_src.stat().st_size):
+    subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(lob_src), str(lob_dst), "0", "0.5"], check=True)
 for zone in ("F1", "AV", "ST", "F2", "F3"):
     glb = ROOT / "out_3d_building" / f"building_{zone}.glb"
     if not glb.exists():
         continue
     dst = assets / "3d" / f"building_{zone}.glb"
     if not dst.exists() or dst.stat().st_mtime < glb.stat().st_mtime:
-        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst)], check=True)
+        subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst), "9", "0.5"], check=True)
     parts.append({"id": zone, "url": f"assets/3d/{dst.name}", "rot": 0, "t": [0, 0, 0]})
 # 방 안 가구: 따로 만든 공간에서 가구만 구운 GLB(out_3d_furn)를 평면의 방 자리에 놓는다 (회전°, x, y, z)
 S = 2.45
@@ -58,7 +61,7 @@ if parts:
             continue
         dst = assets / "3d" / f"furn_{sid}.glb"
         if not dst.exists() or dst.stat().st_mtime < glb.stat().st_mtime:
-            subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst)], check=True)
+            subprocess.run([sys.executable, str(ROOT / "denoise_glb.py"), str(glb), str(dst), "9", "0.5"], check=True)
         parts.append({"id": "furn_" + sid, "url": f"assets/3d/{dst.name}", "rot": rot, "t": [round(tx, 3), round(ty, 3), round(tz, 3)], **({"s": [round(v, 4) for v in sc]} if sc else {})})
 for png in sorted((ROOT / "out_building").glob("Cam_*.png")):
     dst = assets / "scene" / f"building_{png.stem}.jpg"

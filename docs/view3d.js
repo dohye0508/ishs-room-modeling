@@ -200,6 +200,15 @@ export function createLobbyWalk(host, url, options) {
   let model = null, alive = true, loaded = false, moved = false, baked = false, partsLoaded = 0;
 
   // One model, or a building made of several: [{ url, rot (deg about the vertical), t: [x, y, z] in Blender metres }]
+  // If the graphics context dies (usually out of memory), say so instead of leaving a blank frame.
+  canvas.addEventListener("webglcontextlost", (e) => {
+    e.preventDefault();
+    const note = document.createElement("p");
+    note.className = "hint";
+    note.style.cssText = "left:50%;top:50%;bottom:auto;transform:translate(-50%,-50%)";
+    note.textContent = "그래픽 메모리가 부족해 화면이 멈췄습니다. 다른 탭을 닫고 새로고침해 주세요.";
+    host.appendChild(note);
+  });
   const parts = Array.isArray(url) ? url : [{ url, rot: 0, t: [0, 0, 0] }];
   model = new THREE.Group();
   scene.add(model);
