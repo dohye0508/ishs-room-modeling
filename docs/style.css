@@ -1,0 +1,165 @@
+/* 배치: 위에 제목과 탭, 아래에 한 번에 한 패널. 오브젝트 패널은 [모델 | 원본 사진] 대조 위, 카드 그리드 아래.
+   렌더 배경이 중간 회색이라 화면도 같은 계열의 어두운 청회색 한 가지 테마로 고정한다. */
+:root {
+  color-scheme: dark;
+  --bg: #1b1f22;          /* 바탕 */
+  --surface: #252a2e;     /* 카드·패널 */
+  --stage: #96989c;       /* 렌더 배경과 같은 회색: 이미지 가장자리가 튀지 않게 */
+  --line: #394046;        /* 경계선 */
+  --text: #e7ebec;        /* 본문 */
+  --muted: #9ba6aa;       /* 보조 글 */
+  --accent: #7fd0bb;      /* 교실 벽의 민트: 선택·포커스 */
+  --font-body: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --font-display: "Pretendard", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", system-ui, sans-serif;
+  --radius: 6px;
+}
+
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--font-body);
+  font-size: 15px;
+  line-height: 1.55;
+}
+img { max-width: 100%; display: block; }
+h1, h2, p, figure { margin: 0; }
+h1, h2 { font-family: var(--font-display); text-wrap: balance; }
+button { font: inherit; color: inherit; }
+button:focus-visible, input:focus-visible, .stage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 16px 32px;
+  padding: 28px clamp(16px, 4vw, 48px) 0;
+  border-bottom: 1px solid var(--line);
+}
+.top-text { padding-bottom: 16px; }
+h1 { font-size: 22px; font-weight: 700; letter-spacing: -0.01em; }
+.lede { color: var(--muted); }
+
+.tabs { display: flex; gap: 4px; }
+.tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 10px 16px 11px;
+  color: var(--muted);
+  cursor: pointer;
+  font-weight: 600;
+}
+.tabs button:hover { color: var(--text); }
+.tabs button[aria-selected="true"] { color: var(--text); border-bottom-color: var(--accent); }
+
+main { padding: 24px clamp(16px, 4vw, 48px) 40px; }
+.panel { display: flex; flex-direction: column; gap: 20px; }
+.panel[hidden] { display: none; }
+.summary { color: var(--muted); max-width: 65ch; }
+.section-title { font-size: 16px; font-weight: 700; }
+
+/* 카드 그리드 */
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 14px; }
+.card {
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  cursor: pointer;
+}
+.card:hover { border-color: var(--muted); }
+.card[aria-current="true"] { border-color: var(--accent); }
+.card img { aspect-ratio: 4 / 3; width: 100%; object-fit: cover; background: var(--stage); }
+.card-text { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px 12px; }
+.card-name { font-weight: 600; }
+.card-num { color: var(--muted); font-variant-numeric: tabular-nums; margin-right: 6px; }
+.dims { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+
+/* 상세: 모델과 원본 사진 대조 */
+.detail {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 16px;
+}
+.detail[hidden] { display: none; }
+.detail-head { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.detail-title { flex: 1 1 200px; min-width: 0; }
+.detail-title h2 { font-size: 19px; font-weight: 700; }
+.stepper { display: flex; align-items: center; gap: 8px; }
+.count { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 5ch; text-align: center; }
+.ghost {
+  background: none;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  cursor: pointer;
+}
+.ghost:hover { border-color: var(--muted); }
+
+.compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.pane figcaption, .wide figcaption { color: var(--muted); font-size: 13px; font-weight: 600; }
+.stage {
+  aspect-ratio: 4 / 3;
+  width: 100%;
+  background-color: var(--stage);
+  background-repeat: no-repeat;
+  border-radius: var(--radius);
+  overflow: hidden;
+}
+.stage.spin { cursor: grab; touch-action: pan-y; user-select: none; }
+.stage.spin.dragging { cursor: grabbing; }
+.stage.photo { background: #101214; display: flex; align-items: center; justify-content: center; }
+.stage.photo img { width: 100%; height: 100%; object-fit: contain; }
+.slider { width: 100%; accent-color: var(--accent); }
+.slider[hidden] { display: none; }
+.status { color: var(--muted); font-size: 13px; min-height: 1.55em; }
+
+/* 장면 갤러리 */
+.gallery { display: flex; flex-direction: column; gap: 12px; }
+.gallery-main { position: relative; background: var(--stage); border-radius: var(--radius); overflow: hidden; }
+.gallery-main img { width: 100%; aspect-ratio: 16 / 10; object-fit: contain; }
+.gallery-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.gallery-caption { font-weight: 600; min-width: 0; }
+.thumbs { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity; padding-bottom: 6px; }
+.thumbs button {
+  flex: 0 0 auto;
+  width: 132px;
+  padding: 0;
+  background: var(--stage);
+  border: 2px solid transparent;
+  border-radius: var(--radius);
+  overflow: hidden;
+  cursor: pointer;
+  scroll-snap-align: start;
+}
+.thumbs button[aria-current="true"] { border-color: var(--accent); }
+.thumbs img { width: 100%; aspect-ratio: 16 / 10; object-fit: cover; }
+.empty { color: var(--muted); padding: 24px 0; }
+
+/* 로비 */
+.wide { display: flex; flex-direction: column; gap: 8px; }
+.wide[hidden], .look[hidden] { display: none; }
+.pano { overflow-x: auto; border-radius: var(--radius); background: #101214; }
+.pano img { width: 100%; min-width: 760px; }
+.look { max-width: 880px; }
+
+.foot { padding: 16px clamp(16px, 4vw, 48px) 28px; border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
+
+@media (max-width: 720px) {
+  .compare { grid-template-columns: minmax(0, 1fr); }
+  .grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 10px; }
+  .tabs button { padding: 10px 12px 11px; }
+  .thumbs button { width: 104px; }
+}
