@@ -357,6 +357,8 @@ img { display: block; }
 /* joined building */
 .hint.use { display: block; left: 50%; bottom: 18%; transform: translateX(-50%); cursor: pointer; pointer-events: auto; opacity: 1 !important; font-weight: 600; }
 .hint.use:disabled { cursor: default; opacity: .75 !important; }
-.hint.load { left: 50%; top: 14px; bottom: auto; transform: translateX(-50%); display: block; opacity: 1 !important; }
+.hint.load { color: #fff; font-weight: 600; left: 50%; top: 14px; bottom: auto; transform: translateX(-50%); display: block; opacity: 1 !important; }
 .stick.hop { left: auto; right: 22px; width: 68px; height: 68px; border-radius: 50%; color: #fff; font: inherit; font-size: 13px; padding: 0; }
 .strip[hidden] { display: none; }
+
+#objects, #lobby { scroll-margin-top: 240px; }   /* the #objects link must not hide the first row under the header */

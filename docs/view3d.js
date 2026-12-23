@@ -8,7 +8,14 @@ import { RoomEnvironment } from "three/addons/environments/RoomEnvironment.js";
 const loader = new GLTFLoader();
 
 export function makeRenderer(host, label) {
-  const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" });
+  let renderer;
+  try { renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: "high-performance" }); } catch (err) {
+    const note = document.createElement("p");                 // 3D turned off in this browser: say so instead of showing a blank stage
+    note.className = "hint load";
+    note.textContent = "이 브라우저는 3D 화면이 꺼져 있습니다. 크롬이나 엣지에서 열어 주세요.";
+    host.appendChild(note);
+    throw err;
+  }
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   const canvas = renderer.domElement;

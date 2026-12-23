@@ -16,7 +16,7 @@ import lobby_parts as lp  # noqa: E402
 SKY, WHITE, LIME = "#8ed3ea", "#efeee8", "#a7c944"
 FLOOR, DARK, CEIL, STAIR = "#cbc3b6", "#7b7c7b", "#e6e6e2", "#bab5aa"
 STEEL, FRAME, NIGHT = "#b9b7ae", "#a9a59c", "#3d5cc0"      # NIGHT: 뷰어가 0.16 배로 어둡게 칠하는 유리의 바탕색
-WOOD, WOOD_D, RAIL = "#b98d5a", "#a5774a", "#8a5238"
+WOOD, WOOD_D, RAIL = "#c4a16e", "#b48d5c", "#8a5238"
 H1, H2, F2, BAND = 2.84, 2.47, 4.2, 1.1
 YS, X0, XA, XB, XC, YE, YC, YN = -2.63, -16.14, -13.88, -10.95, -8.72, 0.7, 3.4, 5.65   # 복도 남벽, 계단실 기준선
 SKYW, AUDW, YL = 11.25, 11.45, 8.15          # 강당 앞벽 양면, 휴게 자리 뒷벽
@@ -687,7 +687,7 @@ def stairs():
     bx(s, "lid2_wall", XA, XA + .1, YC, YN, F2 + 1.5, TOPZ, "paint", WHITE)
     bx(s, "drop", XB, XC, .78, .904, F2 + H2 + .006, F2 + 2.8, "paint", WHITE)
     bx(s, "drop2", X0, XA, .62, .754, F2 + H2 + .006, TOPZ, "paint", WHITE)
-    led(c, (X0 + XA) / 2, 4.6, F2 + 1.3, 40, along="x"); led(c, (XB + XC) / 2, 4.5, F2 + 2.8, 60, along="x")
+    led(c, (X0 + XA) / 2, 4.6, F2 + 1.3, 72, along="x"); led(c, (XB + XC) / 2, 4.5, F2 + 2.8, 105, along="x")
     # 지하로 내려가는 계단 (줄로 막음)
     flight(s, "y", XB, XC, YE + 2.1, -1.2, 8, -1, .30, nose=False)
     floor(s, [(XB, YE + 2.05), (XC, YE + 2.05), (XC, YN), (XB, YN)], -1.2, .2)
@@ -717,7 +717,7 @@ def stairs():
     for y0, y1 in ((YS, YS + .06), (-.06, 0)):                # 금속 틀 개구부
         bx(h, "jamb", -8.28, -8.12, y0, y1, F2, F2 + H2, "metal", "#b7b4aa", sol=True)
     bx(h, "header", -8.28, -8.12, YS, 0, F2 + H2 - .09, F2 + H2, "metal", "#b7b4aa")
-    led(h, -14.6, -1.2, F2 + H2, 44); led(h, -10.4, -1.2, F2 + H2, 44)
+    led(h, -14.6, -1.2, F2 + H2, 56); led(h, -10.4, -1.2, F2 + H2, 56)
     for x in (-12.4, -9.2):
         detector(h, x, -1.9, F2 + H2)
     probes(X0 + .2, -8.3, -2.4, .5, F2)
@@ -882,9 +882,11 @@ def auditorium():
         S(0, A.W, y0, A.D, A.RISE * (n - 1), A.RISE * n)
     S(-.1, .075, 0, A.D, 0, A.CH); S(A.W - .075, A.W + .1, 0, A.D, 0, A.CH); S(0, A.W, -.1, .075, 0, A.CH)
     S(3, 17, .07, 3.98, 0, .6)
-    for x0, x1, z in ((2.2, 3, .2), (2.6, 3, .4), (17, 17.8, .2), (17, 17.4, .4)):
-        S(x0, x1, 2.4, 3.6, 0, z)
-    S(14.2, 15.0, 2.6, 3.2, .6, 1.75)
+    for x0 in (A.WING, A.W - A.WING - 1.4):
+        S(x0, x0 + 1.4, 3.9, 4.4, 0, .4); S(x0, x0 + 1.4, 4.4, 4.8, 0, .2)
+    for x0 in (0, A.W - A.WING):
+        S(x0, x0 + A.WING, 0, 3.98, 0, A.CH)
+    S(5.0, 5.8, 2.6, 3.2, .6, 1.75); S(13.7, 15.5, 1.25, 1.75, .6, 1.35)
     for r in range(A.NROWS):
         y, z = A.ROW0 + A.PITCH * r, A.RISE * max(0, r - A.FLAT_ROWS + 1)
         for x0, n in A.BLOCKS:
@@ -907,7 +909,7 @@ def auditorium():
 
 
 # ---------------------------------------------------------------- 2층 방 (복도 문을 열고 들어간다)
-MINT, HR = "#cdefe2", 2.7
+MINT, HR = "#d3efe5", 2.7
 
 
 def room_shell(a, x0, x1, y0, y1, corr, ends=(True, True), wins=(), doors=(), glass_ops=(), endcol=(MINT, MINT)):
@@ -1019,7 +1021,7 @@ def classrooms():
         # 칠판 벽
         b = place(asm("Board", p), (xa, y0 + 3.35, z), 90)
         k.plate(b, "frame", 4.90, 1.30, .03, z=1.45, col=k.ALU, **k.METAL)
-        k.tx(k.plate(b, "board", 4.80, 1.20, .036, z=1.45, col="#1f6a45", rough=.85, **k.PL), "paint")
+        k.tx(k.plate(b, "board", 4.80, 1.20, .036, z=1.45, col="#22613f", rough=.85, **k.PL), "paint")
         k.box(b, "tray", (4.80, .08, .02), (0, -.07, .80), col=k.ALU, **k.METAL)
         for sx in (-2.62, 2.62):
             k.box(b, "spk", (.20, .20, .30), (sx, -.12, 2.12), col="#18191a", rough=.6, **k.PL)
@@ -1040,9 +1042,9 @@ def classrooms():
         k.tx(k.plate(b, "felt", 2.44, 1.00, .026, z=1.50, col="#8b9197", rough=.9, fin="FABRIC"), "fabric")
         k.plate(b, "papers", .3, .4, .028, z=1.5, shapes=[R(.34, .26, (-.95, .05)), R(.36, .46, (.85, 0))], col="#f3f1ea", **k.PL)
         b = place(asm("Lockers", p), (xb, y0 + 1.75, z), -90)
-        k.tx(k.box(b, "body", (2.72, .45, 1.76), (0, -.225, 0), col="#b58d58", rough=.5, fin="WOOD"), "wood")
+        k.tx(k.box(b, "body", (2.72, .45, 1.76), (0, -.225, 0), col="#b8925f", rough=.5, fin="WOOD"), "wood")
         cells = [(-1.155 + i * .385, .455 + j * .86) for i in range(7) for j in range(2)]
-        k.tx(k.plate(b, "doors", 1, 1, .014, y=-.45, shapes=[R(.365, .83, q) for q in cells], col="#cfa56a", rough=.45, fin="WOOD"), "wood")
+        k.tx(k.plate(b, "doors", 1, 1, .014, y=-.45, shapes=[R(.365, .83, q) for q in cells], col="#cca878", rough=.45, fin="WOOD"), "wood")
         k.plate(b, "handles", 1, 1, .012, y=-.464, shapes=[R(.035, .07, (px - .13, pz + (.25 if pz > 1 else -.25))) for px, pz in cells], col="#dfe2e3", **k.PL)
         solid(xb - .47, y0 + .38, z, xb, y0 + 3.12, z + 1.76)
         # 복도 쪽 벽: 개수대, 거울, 일정표, 회색 함
@@ -1080,11 +1082,9 @@ def classrooms():
                 fan(p, x0 + L * fx, y0 + fy + .35, top)
         # 책상 네 줄 다섯 칸
         f = asm("Desks", p)
-        for r in range(4):
-            for c in range(5):
-                dx, dy = xa + 2.15 + 1.12 * r, y0 + .85 + 1.08 * c
-                if r == 3 and dx + .75 > xb - .5 and dy < y0 + 3.4:
-                    continue
+        for r in range(3):                                    # 영상처럼 넉넉하게 세 줄 네 칸
+            for c in range(4):
+                dx, dy = xa + 2.05 + 1.3 * r, y0 + 1.0 + 1.36 * c
                 desk(f, dx, dy, z)
                 solid(dx - .23, dy - .33, z, dx + .23, dy + .33, z + .73); solid(dx + .28, dy - .2, z, dx + .72, dy + .2, z + .83)
 
