@@ -12,6 +12,8 @@ ARGS = sys.argv[sys.argv.index("--") + 1:]
 OUT, MODE = Path(ARGS[0]), ARGS[1]
 OUT.mkdir(parents=True, exist_ok=True)
 T0 = time.time()
+import os
+DEBUG = int(os.environ.get("BAKE_DEBUG", "0"))
 scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
@@ -136,7 +138,110 @@ def export(objs, path):
     log("EXPORTED", path.name, round(path.stat().st_size / 1e6, 1), "MB")
 
 
-if MODE == "scene":
+def bake_lit(objs, tag):
+    """조명·그림자·요철까지 표면에 굽는다(라이트맵). 뷰어는 이 텍스처를 조명 없이 그대로 그린다."""
+    scene.cycles.samples = int(ARGS[3]) if len(ARGS) > 3 else 24
+    scene.cycles.use_denoising = True
+    bk = scene.render.bake
+    bk.use_pass_direct = bk.use_pass_indirect = bk.use_pass_diffuse = bk.use_pass_emit = True
+    bk.use_pass_transmission = True
+    bk.use_pass_glossy = False
+    for o in scene.objects:
+        o.hide_render = False
+    fonts = [o for o in objs if o.type == "FONT"]
+    if fonts:
+        select(fonts)
+        bpy.ops.object.convert(target="MESH")
+    objs = [o for o in objs if o.type == "MESH" and o.data.polygons]
+    select(objs)
+    bpy.ops.object.parent_clear(type="CLEAR_KEEP_TRANSFORM")
+    bpy.ops.object.transform_apply(location=False, rotation=True, scale=True)
+    groups = {}
+    for o in objs:
+        mat = o.data.materials[0] if o.data.materials else None
+        groups.setdefault(mat.name if mat else "", []).append(o)
+    joined = []
+    for name, members in groups.items():
+        for o in members:
+            while o.data.uv_layers:
+                o.data.uv_layers.remove(o.data.uv_layers[0])
+        select(members)
+        if len(members) > 1:
+            bpy.ops.object.join()
+        obj = bpy.context.view_layer.objects.active
+        obj.name = f"{tag}.{name or 'plain'}"
+        joined.append((name, obj))
+    tmp = OUT / "_lit"
+    tmp.mkdir(exist_ok=True)
+    out, swaps = [], []
+    for i, (name, obj) in enumerate(joined):
+        out.append(obj)
+        mat = obj.data.materials[0] if obj.data.materials else None
+        bsdf, _ = base_source(mat)
+        if not bsdf:
+            continue
+        alpha = bsdf.inputs["Alpha"].default_value
+        if alpha < 0.999 or bsdf.inputs["Alpha"].links:          # 유리는 굽지 않고 투명 재질 그대로
+            continue
+        if bsdf.inputs["Metallic"].default_value > 0.3:          # 금속은 확산색으로 구워야 검게 나오지 않는다
+            for link in list(bsdf.inputs["Metallic"].links):
+                mat.node_tree.links.remove(link)
+            bsdf.inputs["Metallic"].default_value = 0.0
+        obj.data.uv_layers.new(name="UVMap")
+        select([obj])
+        bpy.ops.object.mode_set(mode="EDIT")
+        bpy.ops.mesh.select_all(action="SELECT")
+        bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004)
+        bpy.ops.object.mode_set(mode="OBJECT")
+        a = area(obj)
+        size = 4096 if a > 60 else 2048 if a > 8 else 1024 if a > 1 else 512 if a > 0.1 else 256
+        size = min(size, int(os.environ.get("BAKE_MAX", "4096")))
+        if DEBUG:
+            size = 256
+            if i >= DEBUG:
+                break
+        img = bpy.data.images.new(f"lit_{i:03d}", size, size, alpha=False, float_buffer=True)
+        nt = mat.node_tree
+        tex = nt.nodes.new("ShaderNodeTexImage")
+        tex.image = img
+        nt.nodes.active = tex
+        bpy.ops.object.bake(type="COMBINED")
+        path = tmp / f"lit_{i:03d}.jpg"                           # 렌더와 같은 톤(AgX)으로 변환해 저장
+        scene.render.image_settings.file_format = "JPEG"
+        scene.render.image_settings.quality = 88
+        img.save_render(str(path), scene=scene)
+        done = bpy.data.images.load(str(path))
+        done.pack()
+        tex.image = done
+        bpy.data.images.remove(img)
+        new = bpy.data.materials.new(f"lit_{i:03d}")             # 내보낼 재질: 구운 이미지만 가진 단순 재질
+        new.use_nodes = True
+        b2 = next(n for n in new.node_tree.nodes if n.type == "BSDF_PRINCIPLED")
+        t2 = new.node_tree.nodes.new("ShaderNodeTexImage")
+        t2.image = done
+        new.node_tree.links.new(t2.outputs["Color"], b2.inputs["Base Color"])
+        new["lit"] = 1
+        obj["lit"] = 1
+        swaps.append((obj, new))
+        nt.nodes.remove(tex)
+        # 굽는 동안 다른 표면에 비치는 빛은 원래 재질로 계산돼야 하므로, 원래 재질은 다음 오브젝트가 쓰지 않는 한 그대로 둔다
+        log(tag, f"{i + 1}/{len(joined)}", name[:40], "area", round(a, 1), "tex", size)
+    for obj, new in swaps:
+        obj.data.materials.clear()
+        obj.data.materials.append(new)
+    return out
+
+
+if MODE == "lit":
+    name = ARGS[2]
+    objs = [o for o in scene.objects if o.type in {"MESH", "FONT"}]
+    res = bake_lit(objs, name)
+    select(res)
+    bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), use_selection=True, export_apply=True,
+                              export_yup=True, export_image_format="JPEG", export_image_quality=88,
+                              export_extras=True)
+    log("EXPORTED", name, round((OUT / f"{name}.glb").stat().st_size / 1e6, 1), "MB")
+elif MODE == "scene":
     name = ARGS[2]
     objs = [o for o in scene.objects if o.type in {"MESH", "FONT"}]
     export(bake_group(objs, name), OUT / f"{name}.glb")

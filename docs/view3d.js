@@ -191,7 +191,7 @@ export function createLobbyWalk(host, url, onReady) {
   const bounds = new THREE.Box3();
   const ray = new THREE.Raycaster();
   const origin = new THREE.Vector3(), dirv = new THREE.Vector3();
-  let model = null, alive = true, loaded = false, moved = false;
+  let model = null, alive = true, loaded = false, moved = false, baked = false;
 
   loader.load(url, (gltf) => {
     if (!alive) { disposeScene(gltf.scene); return; }
@@ -204,8 +204,24 @@ export function createLobbyWalk(host, url, onReady) {
       o.castShadow = !clear && !glow;
       o.receiveShadow = !glow;
       for (const m of mats) { m.envMapIntensity = 0.35; if (clear) m.depthWrite = false; }
+      // Surfaces baked in Blender already carry lighting, shadows and tone: draw them as they are.
+      if (mats.length === 1 && mats[0].map && /^lit_/.test(mats[0].name || "")) {
+        const map = mats[0].map;
+        map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        o.material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
+        mats[0].dispose();
+        o.castShadow = o.receiveShadow = false;
+        baked = true;
+      }
       solids.push(o);
     });
+    if (baked) {
+      renderer.toneMapping = THREE.NoToneMapping;
+      renderer.shadowMap.enabled = false;
+      sun.castShadow = false;
+      sun.intensity = 0.6;
+      scene.background = new THREE.Color(0xcfe0ee);
+    }
     scene.add(model);
     bounds.setFromObject(model);
     // Fit the shadow frustum to the model.
