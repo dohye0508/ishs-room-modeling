@@ -2,10 +2,11 @@
 W, D, CH = 20.0, 24.0, 4.4
 ROW0, PITCH, RISE, FLAT_ROWS, NROWS = 8.5, 0.95, 0.12, 4, 14
 TOP = RISE * (NROWS - FLAT_ROWS)          # 뒤 평단 높이 1.2
-WALL, FLOOR, CEIL = "#8c9bb6", "#2b3446", "#7a6577"
-RED, WOOD, CURT, STAGE = "#b3202b", "#8a3b22", "#8a1524", "#d8b98a"
+WALL, FLOOR, CEIL = "#93a5bf", "#465264", "#7a6577"
+RED, WOOD, CURT, STAGE = "#a3213a", "#7a3322", "#8f1f38", "#d9c09c"
 BLOCKS = [(1.3, 7), (7.0, 11), (14.85, 7)]  # (왼쪽 끝 x, 좌석 수), 좌석 폭 0.55
 SW = 0.55
+LEDS = [(x, 5.9 + 3.3 * j) for x in (2.2, 6.1, 10.0, 13.9, 17.8) for j in range(6)]
 START = (10.0, 6.2, 0)
 WORLD = 0.25
 
@@ -19,6 +20,8 @@ def seat_row(k, a, x0, n, y, z):
     xs = [x0 + SW * (i + 0.5) for i in range(n)]
     k.tx(k.part(a, "backs", [k.R(0.49, 0.62, (x, 0.66)) for x in xs], 0.1, loc=(0, y + 0.58, z), plane="XZ",
                 col=RED, rough=0.9, fin="FABRIC"), "fabric")
+    k.tx(k.part(a, "shell", [k.R(0.5, 0.66, (x, 0.65)) for x in xs], 0.025, loc=(0, y + 0.68, z), plane="XZ",
+                col=WOOD, rough=0.4, fin="WOOD"), "wood")                    # 뒤에서 보면 나무 등판
     k.part(a, "cush", [k.R(0.47, 0.46, (x, y + 0.34)) for x in xs], 0.12, loc=(0, 0, z + 0.36),
            col=RED, rough=0.9, fin="FABRIC")
     k.part(a, "sides", [k.R(0.055, 0.56, (x0 + SW * i, y + 0.42)) for i in range(n + 1)], 0.6, loc=(0, 0, z),
@@ -29,7 +32,7 @@ def curtain(k, a, w, h, ztop):
     k.tx(k.plate(a, "cloth", w, h, 0.1, z=ztop - h / 2, col=CURT, rough=0.9, fin="FABRIC"), "fabric")
     n = int(w / 0.22)
     k.part(a, "folds", [k.R(0.1, 0.06, (-w / 2 + 0.11 + 0.22 * i, -0.13)) for i in range(n)], h,
-           loc=(0, 0, ztop - h), col="#7a101e", rough=0.9, fin="FABRIC")
+           loc=(0, 0, ztop - h), col="#7d1a31", rough=0.9, fin="FABRIC")
     k.plate(a, "valance", w + 0.2, 0.3, 0.2, z=ztop + 0.1, col=CURT, rough=0.9, fin="FABRIC")
     k.plate(a, "gold", w + 0.2, 0.04, 0.21, z=ztop - 0.05, col="#d8a820", rough=0.5, **k.PL)
 
@@ -51,14 +54,21 @@ def build(k):
     # 벽 패널 줄눈(밝은 띠)
     for z in (1.3, 2.6):
         k.box(s, "seam", (W - 0.2, 0.01, 0.025), (W / 2, D - 0.08, TOP + z), col="#c3cbd8", **k.PL)
+    for x in (0.079, W - 0.079):
+        for z in (1.1, 2.2, 3.3):
+            k.box(s, "seam", (0.008, D - 0.2, 0.022), (x, D / 2, z), col="#c3cbd8", **k.PL)
+        for i in range(9):
+            k.box(s, "seam", (0.008, 0.022, CH), (x, 2.4 + 2.4 * i, 0), col="#c3cbd8", **k.PL)
+    for z in (1.7, 2.8):
+        k.box(s, "seam", (W - 0.2, 0.008, 0.022), (W / 2, 0.079, z), col="#c3cbd8", **k.PL)
+    for i in range(7):
+        k.box(s, "seam", (0.022, 0.008, CH), (2.8 + 2.4 * i, 0.079, 0), col="#c3cbd8", **k.PL)
     # 천장
     c = k.asm("Ceiling")
     k.tx(k.box(c, "slab", (W, D, 0.05), (W / 2, D / 2, CH), col=CEIL, rough=0.9, **k.PL), "ceiling_tile")
-    for i, x in enumerate((2.5, 7.5, 12.5, 17.5)):
-        for j in range(6):
-            y = 5.8 + j * 3.3
-            a = k.place(k.asm("LED", c), (x, y, CH), 90 if (i + j) % 2 else 0)
-            k.led_bar(a)
+    for x, y in LEDS:                                          # 0.3x1.2 매입등, 모두 같은 방향
+        k.box(c, "led_rim", (0.35, 1.25, 0.014), (x, y, CH - 0.014), col="#d9dcdd", **k.PL)
+        k.box(c, "led", (0.3, 1.2, 0.006), (x, y, CH - 0.019), col="#ffffff", emit=3.0, **k.PL)
     for x in (5.0, 10.0, 15.0):
         for y in (7.0, 12.0, 17.0, 22.0):
             k.area("L", (x, y, CH - 0.1), 330, 3.0)

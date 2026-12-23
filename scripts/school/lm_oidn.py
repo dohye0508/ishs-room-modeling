@@ -20,15 +20,15 @@ t.links.new(im.outputs[0], dn.inputs[0]); t.links.new(dn.outputs[0], out.inputs[
 sc.compositing_node_group = t; sc.render.use_compositing = True
 for z in A[1:]:
     t0 = time.time()
-    a = np.load(D / f"{z}_fill.npy"); n = a.shape[0]
-    g = bpy.data.images.new(z, n, n, float_buffer=True, alpha=False, is_data=True)
-    g.pixels.foreach_set(np.concatenate([a, np.ones((n, n, 1), np.float32)], 2).ravel()); g.update()
+    a = np.load(D / f"{z}_fill.npy"); h, w = a.shape[:2]
+    g = bpy.data.images.new(z, w, h, float_buffer=True, alpha=False, is_data=True)
+    g.pixels.foreach_set(np.concatenate([a, np.ones((h, w, 1), np.float32)], 2).ravel()); g.update()
     im.image = g
-    sc.render.resolution_x = sc.render.resolution_y = n
+    sc.render.resolution_x, sc.render.resolution_y = w, h
     sc.render.filepath = str(D / f"{z}_dn.exr")
     bpy.ops.render.render(write_still=True)
     r = bpy.data.images.load(str(D / f"{z}_dn.exr")); r.colorspace_settings.name = "Non-Color"
-    b = np.empty(n * n * 4, np.float32); r.pixels.foreach_get(b)
-    b = b.reshape(n, n, 4)[..., :3]
+    b = np.empty(w * h * 4, np.float32); r.pixels.foreach_get(b)
+    b = b.reshape(h, w, 4)[..., :3]
     np.save(D / f"{z}_dn.npy", b.astype(np.float16))
     print("OIDN", z, "mean", a.mean().round(4), "->", b.mean().round(4), "sec", round(time.time() - t0, 1), flush=True)

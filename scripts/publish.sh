@@ -5,7 +5,7 @@ python make_spaces.py || exit 1
 R=../ishs-room-modeling
 rm -rf $R/docs && cp -r viewer $R/docs && touch $R/docs/.nojekyll
 mkdir -p $R/models/school $R/scripts/spaces $R/scripts/school
-cp out_school/lobby.glb out_school/hall.glb out_school/corr2.glb out_school/aud.glb $R/models/school/
+for z in lobby hall corr2 aud c31 c32 c33 study; do cp out_school/$z.glb $R/models/school/; done
 rm -f $R/scripts/building.py $R/scripts/build_building.py $R/scripts/bake_building.sh $R/scripts/walk_test.py $R/scripts/queue.sh
 cp kit.py KIT.md make_spaces.py publish.sh $R/scripts/
 cp sk.py lobby_parts.py school.py join_school.py run_school.sh render_school.py pattern_tex.py school_bake.py bake_school.sh lm_fill.py lm_oidn.py lm_encode.py export_school.py $R/scripts/school/

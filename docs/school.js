@@ -82,7 +82,7 @@ void main() {
 // kind -> what it shares with others: f0 = reflectance facing it, gloss = at a grazing angle
 const SHINE = {
   floor: { f0: 0.05, gloss: 0.62, floor: true }, dark: { f0: 0.05, gloss: 0.55, floor: true },
-  glass: { f0: 0.10, gloss: 0.95, rough: 0, metal: 0 }, clear: { f0: 0.05, gloss: 0.8, rough: 0, metal: 0 },
+  glass: { f0: 0.09, gloss: 0.85, rough: 0, metal: 0.7 }, clear: { f0: 0.05, gloss: 0.8, rough: 0, metal: 0 },
   metal: { f0: 0.32, gloss: 0.7, rough: 3.6, metal: 1 }, granite: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
   stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }
 };
@@ -151,7 +151,7 @@ export function createSchoolWalk(host, base, options) {
     if (lit) { defines.LIT = 1; uniforms.light.value = zone.light; }
     if (kind === "emit") uniforms.glow.value = Math.max(1, Math.min(4, +parts[1] || 1));
     if (image && image.glow) uniforms.glow.value = 1.25;
-    if (kind === "glass") uniforms.glow.value = 0.16;
+    if (kind === "glass") uniforms.glow.value = 0.12;
     if (kind === "clear") uniforms.opacity.value = +parts[1] || 0.2;
     if (shine) {
       defines.SHINY = 1;
@@ -166,9 +166,15 @@ export function createSchoolWalk(host, base, options) {
     return m;
   }
 
+  // Rooms upstairs cannot be seen from the ground floor, so they are not drawn there.
+  function showRooms(all) {
+    for (const z of Object.values(zones)) if (z.up) { const on = all || feet > z.up; for (const n of z.nodes) n.visible = on; }
+  }
+
   // Reflections in glass and metal: one cube picture per zone, taken once from a point inside it.
   function capture(zone) {
     if (!zone.shiny.length || !zone.cube) return;
+    showRooms(true);
     const target = new THREE.WebGLCubeRenderTarget(phone ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cube = new THREE.CubeCamera(0.05, 80, target);
     const [lo, hi, p] = zone.cube;
@@ -201,7 +207,7 @@ export function createSchoolWalk(host, base, options) {
         loadTex(base + "school/" + z.id + "_lm.jpg", true, false)]);
       if (!alive) return;
       light.anisotropy = 2;
-      const zone = zones[z.id] = { id: z.id, light, shiny: [], cube: z.cube };
+      const zone = zones[z.id] = { id: z.id, light, shiny: [], cube: z.cube, up: z.up, nodes: [] };
       const cache = {};
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
@@ -212,6 +218,7 @@ export function createSchoolWalk(host, base, options) {
       });
       for (const node of gltf.scene.children.slice()) {
         world.add(node);
+        zone.nodes.push(node);
         node.updateMatrixWorld(true);
         const leaf = leafByNode[node.name];
         if (leaf) leaf.nodes.push(node);
@@ -476,7 +483,7 @@ export function createSchoolWalk(host, base, options) {
     else if (mirrorWanted) mirrorWanted = false;
     else if (ratio > 0.7) { ratio = 0.7; renderer.setPixelRatio(ratio); loop.resize(); }
   }
-  function draw() { drawMirror(); renderer.render(scene, camera); }
+  function draw() { showRooms(false); drawMirror(); renderer.render(scene, camera); }
   const loop = runLoop(host, renderer, camera, (dt) => { advance(dt, currentInput()); updateDoors(dt); draw(); if (!opts.steady) watch(dt); });
 
   const still = { forward: 0, strafe: 0, left: false, right: false, run: false, jump: false };

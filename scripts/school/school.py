@@ -15,7 +15,7 @@ import lobby_parts as lp  # noqa: E402
 
 SKY, WHITE, LIME = "#8ed3ea", "#efeee8", "#a7c944"
 FLOOR, DARK, CEIL, STAIR = "#cbc3b6", "#7b7c7b", "#e6e6e2", "#bab5aa"
-STEEL, FRAME, NIGHT = "#b9b7ae", "#a9a59c", "#16224a"
+STEEL, FRAME, NIGHT = "#b9b7ae", "#a9a59c", "#3d5cc0"      # NIGHT: 뷰어가 0.16 배로 어둡게 칠하는 유리의 바탕색
 WOOD, WOOD_D, RAIL = "#b98d5a", "#a5774a", "#8a5238"
 H1, H2, F2, BAND = 2.84, 2.47, 4.2, 1.1
 YS, X0, XA, XB, XC, YE, YC, YN = -2.63, -16.14, -13.88, -10.95, -8.72, 0.7, 3.4, 5.65   # 복도 남벽, 계단실 기준선
@@ -868,11 +868,10 @@ def auditorium():
     sheet(w, "skirt", "y", AUDW, SKIRT, -11.3, 8.75, 0, .09, ops, "plain", BLACK)
     # 조명: 매입등 자리에서 비춤
     T = lambda x, y, z: (AUDW + 23.925 - y, -11.285 + x, z - A.TOP)  # noqa: E731
-    for x in (3.5, 10.0, 16.5):
-        for y in (6.5, 11.0, 15.5, 20.5):
-            lamp("LA", T(x, y, A.CH - .12), 210, 2.4, 2.4)
+    for x, y in A.LEDS:
+        lamp("LA", T(x, y, A.CH - .03), 92, 1.2, .3)
     for x in (6.0, 14.0):
-        lamp("LS", T(x, 2.4, A.CH - .1), 170, 2.0, 2.0)
+        lamp("LS", T(x, 2.4, A.CH - .1), 120, 2.0, 2.0)
     # 충돌: 바닥·단·벽·무대·좌석
     def S(x0, x1, y0, y1, z0, z1):
         a, b = T(x0, y0, z0), T(x1, y1, z1)
@@ -907,6 +906,222 @@ def auditorium():
             PROBES.append((*T(xx, 2.5, 0)[:2], .6 - A.TOP + h))
 
 
+# ---------------------------------------------------------------- 2층 방 (복도 문을 열고 들어간다)
+MINT, HR = "#cdefe2", 2.7
+
+
+def room_shell(a, x0, x1, y0, y1, corr, ends=(True, True), wins=(), doors=(), glass_ops=(), endcol=(MINT, MINT)):
+    """방 하나의 바닥·천장·벽. corr = 복도 쪽 벽이 있는 변(+1: y1, -1: y0). 복도 벽 속은 복도 구역에서 이미 만들었으므로 안쪽 면만 붙인다"""
+    z, top = F2, F2 + HR
+    xa, xb = x0 + .075, x1 - .075
+    floor(a, [(xa, y0 - .1 if corr > 0 else y0), (xb, y0 - .1 if corr > 0 else y0), (xb, y1 if corr > 0 else y1 + .1), (xa, y1 if corr > 0 else y1 + .1)], z, .12)
+    ceiling(a, [(x0, y0 - .1), (x1, y0 - .1), (x1, y1 + .1), (x0, y1 + .1)], top)
+    solid(x0, y0 - .2, z - .3, x1, y1 + .2 if corr < 0 else y1, z); solid(x0, y0 - .2, top, x1, y1 + .2, top + .2)
+    for q, c, sd in ((ends[0], x0, "pos"), (ends[1], x1, "neg")):
+        if q:
+            wall(a, "y", (c - .075, c + .075), (y0 - (.2 if corr > 0 else .1), y1 + (.1 if corr > 0 else .2)), (z, top), **{sd: MINT})
+    yo = y0 if corr > 0 else y1                               # 바깥 창 벽
+    lo, hi = (yo - .2, yo) if corr > 0 else (yo, yo + .2)
+    wall(a, "x", (lo, hi), (xa, xb), (z, top), wins, **{"pos" if corr > 0 else "neg": MINT})
+    for w in wins:
+        alu_window(a, "x", yo - corr * .13, corr, *w, 4, split=.42)
+    yc, ops = (y1 if corr > 0 else y0), [door_ops(x, z, H2) for x in doors] + list(glass_ops)
+    sheet(a, "skin", "x", yc - SKIN if corr > 0 else yc, SKIN, xa, xb, z, top, ops, "paint", MINT)
+    sheet(a, "skirt", "x", yc - SKIRT if corr > 0 else yc, SKIRT, xa, xb, z, z + .09, ops, "plain", BLACK)
+    sheet(a, "toptrim", "x", yc - SKIRT if corr > 0 else yc, SKIRT, xa, xb, top - .022, top, (), "plain", "#35373a")
+    probes(xa + .3, xb - .3, y0 + .3, y1 - .3, z)
+
+
+def fan(a, x, y, zc):
+    """천장 선풍기: 받침, 모터, 날개 셋, 철망"""
+    if "fan" in MADE:
+        return clone(MADE["fan"], a, (x, y, zc), 0)
+    e = MADE["fan"] = place(asm("Fan", a), (x, y, zc))
+    k.box(e, "base", (.24, .24, .02), (0, 0, -.02), col="#d8d9d6", **PL)
+    k.cyl(e, "stem", .025, .1, (0, 0, -.12), "Z", col="#b9bbb8", **METAL)
+    k.cyl(e, "motor", .075, .12, (0, 0, -.24), "Z", col="#d3d5d2", **PL)
+    for i in range(3):
+        b = place(asm("Blade", e), (0, 0, -.31), 120 * i)
+        k.box(b, "blade", (.17, .11, .006), (.13, 0, 0), col="#aeb6ba", **PL)
+    for r in (.10, .16, .22, .28):
+        part(e, "ring", [C(r), C(r - .005)], .006, loc=(0, 0, -.36), col="#9fa3a4", **METAL)
+    for i in range(6):
+        b = place(asm("Wire", e), (0, 0, -.36), 60 * i)
+        k.box(b, "wire", (.28, .005, .005), (.14, 0, 0), col="#9fa3a4", **METAL)
+
+
+def cut_corners(w, h, r, c=(0, 0), low=True):
+    """모서리를 둥글린 사각형 (모서리마다 세 토막)"""
+    out = []
+    for sx, sy, a0 in ((1, 1, 0), (-1, 1, 90), (-1, -1, 180), (1, -1, 270)):
+        if sy < 0 and not low:
+            out.append((c[0] + sx * w / 2, c[1] - h / 2)); continue
+        for t in (0, 30, 60, 90):
+            a = math.radians(a0 + t)
+            out.append((c[0] + sx * (w / 2 - r) + r * math.cos(a), c[1] + sy * (h / 2 - r) + r * math.sin(a)))
+    return poly(out)
+
+
+MADE = {}
+
+
+def desk(a, x, y, z):
+    """높낮이 조절 책상과 연두색 의자 한 벌. 학생은 -X(칠판)를 본다"""
+    if "desk" in MADE:
+        return clone(MADE["desk"], a, (x, y, z), -90)
+    e = MADE["desk"] = place(asm("Desk", a), (x, y, z), -90)
+    LEG = dict(col="#a9aeb1", **PL)
+    tx(part(e, "top", cut_corners(.66, .46, .03), .022, loc=(0, 0, .705), col="#e0c39d", fin="WOOD"), "wood")
+    k.box(e, "tray", (.50, .32, .085), (0, -.03, .62), col="#8d9295", **PL)
+    part(e, "posts", [R(.042, .062, (sx * .28, 0)) for sx in (-1, 1)], .42, loc=(0, 0, .285), **LEG)
+    part(e, "sleeves", [R(.056, .078, (sx * .28, 0)) for sx in (-1, 1)], .30, loc=(0, 0, .035), col="#8b9093", **PL)
+    part(e, "feet", [R(.05, .46, (sx * .28, .02)) for sx in (-1, 1)], .035, loc=(0, 0, 0), **LEG)
+    k.box(e, "bar", (.51, .03, .05), (0, -.02, .20), **LEG)
+    SEAT = dict(col="#a4cb3a", **PL)
+    part(e, "seat", cut_corners(.41, .40, .07, (0, .52)), .022, loc=(0, 0, .43), **SEAT)
+    part(e, "back", cut_corners(.40, .30, .09, (0, .69), low=False), .022, loc=(0, .72, 0), plane="XZ",
+         cuts=[{"plane": "XZ", "shapes": [R(.13, .028, (0, .775))], "offset": -.02, "depth": .06}], **SEAT)
+    part(e, "legs", [R(.02, .02, (sx * .175, .52 + sy * .16)) for sx in (-1, 1) for sy in (-1, 1)], .43, loc=(0, 0, 0), **LEG)
+    part(e, "stay", [R(.018, .018, (sx * .15, .711)) for sx in (-1, 1)], .22, loc=(0, 0, .43), **LEG)
+    part(e, "skid", [R(.02, .34, (sx * .175, .52)) for sx in (-1, 1)], .02, loc=(0, 0, 0), **LEG)
+
+
+def clone(e, parent, loc, rz):
+    """이미 만든 물건을 그대로 하나 더 (모양은 공유)"""
+    n = place(asm(e.name.split(".")[0], parent), loc, rz)
+
+    def deep(src, dst):
+        for o in src.children:
+            c = o.copy(); bpy.context.scene.collection.objects.link(c); c.parent = dst
+            deep(o, c)
+    deep(e, n)
+    return n
+
+
+def classrooms():
+    """3-1, 3-2, 3-3: 칠판은 서쪽, 사물함은 동쪽, 복도는 북쪽 (영상 3분 48초, 5분 36초, 6분 6초)"""
+    y1, z = YS - .15, F2
+    y0, top = y1 - 7.2, z + HR
+    swin = [x for a, b in ((9.85, 15.6), (17.16, 23.4), (25.0, 31.4)) for x in windows_between(a, b)]
+    for n, (x0, x1, rid) in enumerate(ROOMS2[1:]):
+        ZONE[0] = rid
+        a, p = root("Room_" + rid), root("Things_" + rid)
+        L = x1 - x0
+        ww = [(x0 + L * f - 1.35, x0 + L * f + 1.35, z + .98, z + 2.35) for f in (.28, .72)]
+        gl = [(x - .775, x + .775, z + 1.12, z + 2.4) for x in swin if x0 < x < x1]
+        room_shell(a, x0, x1, y0, y1, 1, wins=ww, doors=[x for x in S_DOORS if x0 < x < x1], glass_ops=gl)
+        for j, w in enumerate(ww):                            # 하늘색 천 가리개
+            m = (w[0] + w[1]) / 2
+            sheet(p, "blind", "x", y0 + .035, .006, w[0] - .05, m - .01, w[3] - (1.0, .62)[j], w[3] + .1, (), "fabric", "#a9dcdc")
+            sheet(p, "blind", "x", y0 + .035, .006, m + .01, w[1] + .05, w[3] - (.7, 1.15)[j], w[3] + .1, (), "fabric", "#a9dcdc")
+            cyl(p, "bar", .018, 2.7, (w[0], y0 + .1, z + 1.12), "X", col="#b8bcbf", **METAL)
+        xa, xb = x0 + .075 + SKIN, x1 - .075 - SKIN
+        # 칠판 벽
+        b = place(asm("Board", p), (xa, y0 + 3.35, z), 90)
+        k.plate(b, "frame", 4.90, 1.30, .03, z=1.45, col=k.ALU, **k.METAL)
+        k.tx(k.plate(b, "board", 4.80, 1.20, .036, z=1.45, col="#1f6a45", rough=.85, **k.PL), "paint")
+        k.box(b, "tray", (4.80, .08, .02), (0, -.07, .80), col=k.ALU, **k.METAL)
+        for sx in (-2.62, 2.62):
+            k.box(b, "spk", (.20, .20, .30), (sx, -.12, 2.12), col="#18191a", rough=.6, **k.PL)
+        k.cyl(b, "clock_rim", .16, .028, (.25, -.03, 2.33), "Y", col="#33363a", **k.PL)
+        k.cyl(b, "clock", .145, .032, (.25, -.034, 2.33), "Y", col="#f4f4f0", **k.PL)
+        k.box(b, "hand", (.012, .004, .1), (.25, -.04, 2.33), col="#222222", **k.PL)
+        k.box(b, "hand", (.08, .004, .012), (.29, -.04, 2.325), col="#222222", **k.PL)
+        k.box(b, "beamer", (.34, .42, .13), (-.35, -.22, 2.26), col="#f0f0ed", **k.PL)
+        k.box(b, "case", (2.5, .1, .1), (-1.25, -.14, HR - .13), col="#f0f0ed", **k.PL)
+        k.box(b, "note", (.2, .004, .27), (-.7, -.04, 1.5), col="#f3f2ee", **k.PL)
+        k.box(b, "tube", (3.6, .06, .05), (.1, -.95, HR - .2), col="#ffffff", emit=2.0, **k.PL)
+        for sx in (-1.4, .1, 1.6):
+            k.box(b, "tube_arm", (.04, .04, .15), (sx, -.95, HR - .15), col="#9b9e9f", **k.METAL)
+        lamp("LB", (xa + .95, y0 + 3.45, top - .22), 16, .08, 3.4)
+        # 뒷벽: 게시판과 사물함
+        b = place(asm("Back", p), (xb, y0 + 4.85, z), -90)
+        k.plate(b, "frame", 2.60, 1.25, .02, z=1.55, col="#2350b8", rough=.5, **k.PL)
+        k.tx(k.plate(b, "felt", 2.44, 1.00, .026, z=1.50, col="#8b9197", rough=.9, fin="FABRIC"), "fabric")
+        k.plate(b, "papers", .3, .4, .028, z=1.5, shapes=[R(.34, .26, (-.95, .05)), R(.36, .46, (.85, 0))], col="#f3f1ea", **k.PL)
+        b = place(asm("Lockers", p), (xb, y0 + 1.75, z), -90)
+        k.tx(k.box(b, "body", (2.72, .45, 1.76), (0, -.225, 0), col="#b58d58", rough=.5, fin="WOOD"), "wood")
+        cells = [(-1.155 + i * .385, .455 + j * .86) for i in range(7) for j in range(2)]
+        k.tx(k.plate(b, "doors", 1, 1, .014, y=-.45, shapes=[R(.365, .83, q) for q in cells], col="#cfa56a", rough=.45, fin="WOOD"), "wood")
+        k.plate(b, "handles", 1, 1, .012, y=-.464, shapes=[R(.035, .07, (px - .13, pz + (.25 if pz > 1 else -.25))) for px, pz in cells], col="#dfe2e3", **k.PL)
+        solid(xb - .47, y0 + .38, z, xb, y0 + 3.12, z + 1.76)
+        # 복도 쪽 벽: 개수대, 거울, 일정표, 회색 함
+        d0, d1 = [x for x in S_DOORS if x0 < x < x1]
+        b = place(asm("Sink", p), (d1 - 1.28, y1 - SKIN, z), 0)
+        k.box(b, "cabinet", (1.20, .55, .80), (0, -.275, 0), col="#eeeeea", rough=.4, **k.PL)
+        for sx in (-.3, .3):
+            k.box(b, "leaf", (.56, .012, .66), (sx, -.556, .08), col="#f6f6f3", **k.PL)
+        k.box(b, "top", (1.24, .58, .04), (0, -.29, .80), col=k.STEEL, **k.METAL)
+        k.box(b, "basin", (.55, .36, .004), (.2, -.29, .84), col="#7f8486", rough=.3, **k.METAL)
+        k.cyl(b, "faucet", .015, .25, (.2, -.08, .84), "Z", col=k.CHROME, **k.METAL)
+        k.cyl(b, "spout", .012, .16, (.2, -.23, 1.08), "Y", col=k.CHROME, **k.METAL)
+        solid(d1 - 1.9, y1 - .58, z, d1 - .66, y1, z + .84)
+        b = place(asm("Wall", p), (0, y1 - SKIN, z), 0)
+        k.tx(k.plate(b, "mirror", .30, .46, .012, x=d1 - .78, z=1.55, col="#aab6b8", **k.PL), "metal")
+        mid = sum((q[0] + q[1]) / 2 for q in gl) / 2
+        k.plate(b, "plan", .62, .56, .014, x=mid, z=1.62, col="#f4f5f3", **k.PL)
+        k.plate(b, "plan_bar", .60, .07, .016, x=mid, z=1.86, col="#c25050", **k.PL)
+        k.plate(b, "plan_lines", 1, 1, .016, x=mid, z=1.58, shapes=[R(.56, .006, (0, -.2 + .09 * i)) for i in range(5)] + [R(.006, .4, (-.24 + .12 * i, -.02)) for i in range(5)], col="#8d9296", **k.PL)
+        k.box(b, "box", (.32, .14, .42), (d0 + .86, -.07, 1.32), col="#cdc9bd", **k.PL)
+        k.plate(b, "switch", .12, .2, .012, x=d0 + .66, z=1.25, col="#eeeeea", **k.PL)
+        # 전자 교탁
+        b = place(asm("Lectern", p), (xa + 1.05, y0 + 1.05, z), 90)
+        k.box(b, "body", (.72, .58, .94), (0, 0, 0), col="#f1f0ea", rough=.4, **k.PL)
+        k.box(b, "side", (.735, .3, .7), (0, .06, .12), col="#1d1f21", **k.PL)
+        k.box(b, "top", (.80, .64, .05), (0, 0, .94), col="#3a3d40", rough=.4, **k.PL)
+        solid(xa + .72, y0 + .64, z, xa + 1.38, y0 + 1.46, z + .99)
+        # 천장
+        for fx in (.2, .5, .8):
+            for fy in (1.75, 5.35):
+                led(p, x0 + L * fx, y0 + fy, top, 36)
+        ac(p, x0 + L * .5, y0 + 3.55, top)
+        for fx in (.35, .74):
+            for fy in (1.6, 5.7):
+                fan(p, x0 + L * fx, y0 + fy + .35, top)
+        # 책상 네 줄 다섯 칸
+        f = asm("Desks", p)
+        for r in range(4):
+            for c in range(5):
+                dx, dy = xa + 2.15 + 1.12 * r, y0 + .85 + 1.08 * c
+                if r == 3 and dx + .75 > xb - .5 and dy < y0 + 3.4:
+                    continue
+                desk(f, dx, dy, z)
+                solid(dx - .23, dy - .33, z, dx + .23, dy + .33, z + .73); solid(dx + .28, dy - .2, z, dx + .72, dy + .2, z + .83)
+
+
+def study():
+    """자습실: 양면 칸막이 책상 다섯 줄 (영상 4분 30초). 원래 모델을 180도 돌려 복도 북쪽에 놓는다"""
+    import studyhall as ST
+    ZONE[0] = "study"
+    x0, x1, y0, y1, z = 16.4, XE, .15, 9.15, F2
+    ST.L, ST.W, ST.ROW_XS = x1 - x0 - .15, 9.0, (3.3, 5.85, 8.4, 10.95, 13.5)
+    k.H, keep = HR, k.H
+    old = k.wall, ST.door, ST.grid_window
+    k.wall, ST.door, ST.grid_window = (lambda *a, **b: None), (lambda *a: None), (lambda *a, **b: None)
+    before = set(bpy.data.objects)
+    ST.build(k)
+    (k.wall, ST.door, ST.grid_window), k.H = old, keep
+    e = root("Study", loc=(x1 - .075, y0 + 9.0, z), rz=180)
+    for o in list(set(bpy.data.objects) - before - {e}):
+        if o.type in ("LIGHT", "CAMERA") or o.name.startswith(("Room.floor", "Ceiling.slab")):
+            bpy.data.objects.remove(o, do_unlink=True)
+        elif o.parent is None and o.type == "EMPTY":
+            o.parent = e
+    X, Y = (lambda v: x1 - .075 - v), (lambda v: y0 + 9.0 - v)
+    a = root("Room_study")
+    ww = [(X(v) - 1.6, X(v) + 1.6, z + .9, z + 2.4) for v in (2.5, 6.2, 9.9, 13.6)]
+    gl = [(v - .775, v + .775, z + 1.12, z + 2.4) for v in windows_between(17.16, 31.4, 4)]
+    room_shell(a, x0, x1, y0, y1, -1, wins=ww, doors=[17.16, 31.4], glass_ops=gl)
+    for v in (1.8, 4.95, 8.1, 11.25, 14.2):
+        for w in (1.6, 4.5, 7.4):
+            lamp("LS", (X(v), Y(w), z + HR - .04), 32, 1.2, .3)
+    solid(X(.42), Y(7.4), z, X(0), Y(1.0), z + .8)
+    for r in ST.ROW_XS:
+        solid(X(r + .63), Y(6.62), z, X(r - .63), Y(.98), z + 1.2); solid(X(r + 1.0), Y(6.5), z, X(r - 1.0), Y(1.1), z + .85)
+    for v in (3.2, 5.9, 8.6, 11.3):
+        solid(X(v + .9), Y(8.98), z, X(v - .9), Y(8.36), z + .74)
+
+
 # ---------------------------------------------------------------- 카메라 (영상과 같은 자리)
 def cameras():
     E = 1.84
@@ -926,8 +1141,8 @@ def cameras():
 def main():
     """구역 하나를 만들어 z_<구역>.blend / .json 으로 저장 (구역끼리 동시에 돌릴 수 있다)"""
     zone = k.ARGS[2]
-    rooms = tuple(v for v in (k.ARGS[3].split(",") if len(k.ARGS) > 3 else ()) if v)
-    dict(lobby=lobby, corridor1=corridor1, stairs=stairs, corridor2=lambda: corridor2(rooms), aud=auditorium)[zone]()
+    dict(lobby=lobby, corridor1=corridor1, stairs=stairs, corridor2=lambda: corridor2(("c31", "c32", "c33", "study")), aud=auditorium,
+         classrooms=classrooms, study=study)[zone]()
     sk.save(k.OUT / f"z_{zone}.json")
     bpy.ops.wm.save_as_mainfile(filepath=str(k.OUT / f"z_{zone}.blend"))
     print("SAVED", zone, k.COUNT, "solids", len(sk.SOLID), "sec", round(k.time.time() - k.T0, 1))

@@ -35,7 +35,8 @@ for sid, name in ORDER:
 
 # ---- 합친 건물: 로비·강당·1층 복도·계단·2층 복도가 이어진 한 모델(export_school.py 가 자산을 만든다). 아래는 그 안의 자리
 SPOTS = [("lobby", "로비", [2.6, -3.9, 0, -62]), ("aud", "강당", [12.7, 2.1, 0, -100]), ("corridor1f", "1층 복도", [-1.2, -1.35, 0, 90]),
-         ("stairs", "계단", [-14.9, -1.9, 0, 0]), ("corridor2f", "2층 복도", [-6.4, -1.35, 4.2, -90])]
+         ("stairs", "계단", [-14.9, -1.9, 0, 0]), ("corridor2f", "2층 복도", [-6.4, -1.35, 4.2, -90]),
+         ("classroom", "교실", [15.5, -3.7, 4.2, 118]), ("study", "자습실", [17.2, .95, 4.2, -52])]
 lobby = json.loads((ROOT / "viewer" / "data.js").read_text(encoding="utf-8").split("=", 1)[1].strip().rstrip(";")).get("lobby", {})
 spots = []
 for sid, name, at in SPOTS:

@@ -16,6 +16,7 @@ from mathutils.bvhtree import BVHTree
 
 A = sys.argv[sys.argv.index("--") + 1:]
 OUT, RES, SPP = Path(__file__).parent / A[0], int(A[1]), int(A[2])
+RZ = lambda z, full=int(A[1]): full * 3 // 4 if z in ("c31", "c32", "c33") else full      # noqa: E731  교실은 작아서 그림도 작게
 NOBAKE, PROBE = "nobake" in A[4:], "probe" in A[4:]      # probe: 안 보이거나 빛이 전혀 안 닿는 면을 찾아 keep.npy 로 저장
 PAT = json.loads((Path(__file__).parent / "viewer/assets/tex/patterns.json").read_text(encoding="utf-8"))
 DATA = json.loads((OUT / "school.json").read_text(encoding="utf-8"))
@@ -140,6 +141,78 @@ print("VISIBLE", kept, "/", total, round(time.time() - T0, 1), flush=True)
 if PART:
     np.save(OUT / f"vis_{PI}.npy", vis)
     sys.exit(0)
+
+def overlaps(eps=.0004):
+    """보이는 면 두 장이 같은 평면에 겹친 곳 (화면에서 자글거린다): [(넓이, 큰 쪽, 작은 쪽, 축, 방향, 위치)]"""
+    rows = []                                      # 축에 나란한 면의 삼각형: 물체, 축, 방향, 평면 위치, 2차원 좌표
+    for oi, o in enumerate(objs):
+        if o.leaf or not o.faces:
+            continue
+        T = np.concatenate([o.co[np.array(f[0])] for f in o.faces]); N = np.concatenate([np.repeat(f[1][None], len(f[0]), 0) for f in o.faces])
+        k = np.abs(N).argmax(1); r = np.arange(len(k))
+        ok = np.abs(N[r, k]) > .9995
+        for a in range(3):
+            m = ok & (k == a)
+            if m.any():
+                t = T[m]
+                rows.append((np.full(len(t), oi), np.full(len(t), a), N[m, a] > 0, t[..., a].mean(1), np.delete(t, a, 2)))
+    O, K, S, Q, P2 = (np.concatenate(v) for v in zip(*rows))
+    size = np.bincount(O, np.abs(np.cross(P2[:, 1] - P2[:, 0], P2[:, 2] - P2[:, 0])) / 2, len(objs))
+    lo, hi = P2.min(1), P2.max(1)
+    out = {}
+    for a in range(3):
+        for sg in (False, True):
+            ix = np.nonzero((K == a) & (S == sg))[0]; ix = ix[np.argsort(Q[ix])]
+            q = Q[ix]
+            end = np.searchsorted(q, q + eps, "right")
+            for n in range(len(ix)):
+                c = ix[n + 1:end[n]]
+                if not len(c):
+                    continue
+                i = ix[n]
+                c = c[(O[c] != O[i]) & (np.minimum(hi[c], hi[i]) - np.maximum(lo[c], lo[i]) > .004).all(1)]
+                for j in c:
+                    l, h = np.maximum(lo[i], lo[j]), np.minimum(hi[i], hi[j])
+                    g = l + (h - l) * GRID
+                    w = np.ones(len(g), bool)
+                    for t in (P2[i], P2[j]):
+                        e = np.stack([np.cross(t[(m + 1) % 3] - t[m], g - t[m]) for m in range(3)])
+                        w &= (e > 0).all(0) | (e < 0).all(0)
+                    ar = float(w.mean() * (h - l).prod())
+                    if ar > .00005:
+                        big, small = (O[i], O[j]) if (size[O[i]], O[j]) > (size[O[j]], O[i]) else (O[j], O[i])
+                        key = (int(big), int(small), a, sg)
+                        v = out.get(key, (0, None))
+                        out[key] = (v[0] + ar, np.insert(g[w].mean(0), a, Q[i]).round(2).tolist())
+    return out
+
+
+GRID = np.stack(np.meshgrid(*[(np.arange(12) + .5) / 12] * 2), -1).reshape(-1, 2)
+
+
+def lift(show=False):
+    """겹친 면은 작은 물체 쪽을 0.8 mm 씩 띄워 위아래를 정한다 (세 겹이면 두 번)"""
+    pairs = overlaps()
+    if show:
+        for (b, s, a, sg), (ar, at) in sorted(pairs.items(), key=lambda t: -t[1][0])[:45]:
+            print("SAME", round(ar, 4), objs[b].zone, "xyz"[a] + "-+"[int(sg)], at, objs[b].name, objs[s].name, objs[b].mat, "/", objs[s].mat)
+    level = {}
+    for _ in range(4):
+        for b, s, a, sg in pairs:
+            level[(s, a, sg)] = max(level.get((s, a, sg), 0), level.get((b, a, sg), 0) + 1)
+    moved = 0
+    for (s, a, sg), n in level.items():
+        o = objs[s]
+        ids = sorted({v for f in o.faces if f[1][a] * (1 if sg else -1) > .9995 for v in f[3]})
+        d = .0008 * min(n, 4) * (1 if sg else -1)
+        o.co[ids, a] += d; moved += 1
+    print("SAME", len(pairs), "쌍,", moved, "물체 면을 띄움", round(time.time() - T0, 1), flush=True)
+
+
+if not PART:
+    lift("overlap" in A[4:])
+    if "overlap" in A[4:]:
+        sys.exit(0)
 
 # ---- 3. 섬(이어진 비슷한 방향의 면)으로 묶어 조명 자리 배치
 zones = sorted({o.zone for o in objs}) if A[3] == "all" else A[3].split(",")
@@ -329,7 +402,10 @@ allz = sorted({o.zone for o in objs})
 for z in allz:
     zo = [o for o in objs if o.zone == z and o.faces]
     isl = [s for o in zo for s in islands(o)]
+    RES = RZ(z)
     dens, fill = pack(isl, RES)
+    if not PROBE and not NOBAKE:
+        np.save(OUT / f"{z}_isl.npy", np.array([(s.x, s.y, s.px, s.py) for s in isl if s.c is None], np.int32))
     of = {}                                        # (객체, 면) -> 섬
     for s in isl:
         for i in s.faces:
@@ -447,13 +523,13 @@ sc.cycles.max_bounces = sc.cycles.diffuse_bounces = 5
 sc.cycles.sample_clamp_indirect = 6
 bk = sc.render.bake
 bk.use_pass_direct = bk.use_pass_indirect = True; bk.use_pass_color = False
-bk.margin, bk.margin_type, bk.use_clear = 3, "EXTEND", True
+bk.margin, bk.margin_type, bk.use_clear = 0, "EXTEND", True      # 가장자리는 lm_fill.py 가 메운다
 alive = np.zeros(total, bool)
 for o in objs:
     for f in o.faces:
         alive[f[4]] = True
 for z in zones:
-    t = time.time()
+    t, RES = time.time(), RZ(z)
     img = bpy.data.images.new("lm_" + z, RES, RES, float_buffer=True, alpha=True)
     img.generated_color = (0, 0, 0, 0)
     ob = obs[z]

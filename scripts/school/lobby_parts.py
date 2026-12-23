@@ -38,7 +38,7 @@ def sofa(a, half_deg):
     sector("shell", 0.80, 1.48, 0.07, 0.22, LIME, fillet=0.03)
     sector("back", 1.30, 1.48, 0.27, 0.50, LIME, fillet=0.04)
     for a0, a1 in ((-half_deg, -half_deg + arm), (half_deg - arm, half_deg)):
-        sector("arm", 0.80, 1.48, 0.27, 0.30, LIME, fillet=0.04, a0=a0, a1=a1)
+        sector("arm", 0.785, 1.488, 0.275, 0.30, LIME, fillet=0.04, a0=a0 - (.7 if a0 < 0 else 0), a1=a1 + (.7 if a0 > 0 else 0))   # 등받이·몸통보다 조금 튀어나와 면이 겹치지 않는다
     inner = half_deg - arm - 0.6
     n = 3 if half_deg > 36 else 2
     step = 2 * inner / n
