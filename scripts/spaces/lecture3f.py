@@ -13,7 +13,7 @@ def curved_desk(k, parent, x, y, i):
     """부채꼴 책상(상판 3조각) + 의자 2개. 부품 10개. 학생은 -X(앞)를 본다. 로컬: 의자는 +Y."""
     a = k.place(k.asm("Desk%02d" % i, parent), (x, y, 0), -90)
     for nm, cx, cy, rz in (("c", 0, 0, 0), ("r", 0.555, 0.058, 12), ("l", -0.555, 0.058, -12)):
-        k.tx(k.box(a, "top_" + nm, (0.60, 0.50, 0.03), (cx, cy, 0.71), rot=(0, 0, rz), col=DESK_W, rough=0.35,
+        k.tx(k.box(a, "top_" + nm, (0.60, 0.50, 0.03), (cx, cy, 0.71 + (0.002 if rz else 0)), rot=(0, 0, rz), col=DESK_W, rough=0.35,
                    **k.PL), "plastic")
         k.box(a, "apron_" + nm, (0.58, 0.02, 0.46), (cx, cy - 0.20, 0.24), rot=(0, 0, rz), col="#e9e9e5",
               rough=0.45, **k.PL)

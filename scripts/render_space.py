@@ -17,6 +17,13 @@ cams = [o for o in scene.objects if o.type == "CAMERA"]
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
 scene.cycles.samples = 40
+
+# 공간별 노출 보정 (building.EXPOSURE)
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import building as _building
+bpy.context.scene.view_settings.exposure = _building.EXPOSURE.get(_os.path.splitext(_os.path.basename(bpy.data.filepath))[0], 0.0)
+print("EXPOSURE", bpy.context.scene.view_settings.exposure)
 scene.cycles.use_denoising = False      # 노이즈 제거는 메모리를 많이 써서 이 PC 에서 죽는다
 scene.render.threads_mode = 'FIXED'
 scene.render.threads = 6

@@ -197,12 +197,15 @@ export function createLobbyWalk(host, url, options) {
   const bounds = new THREE.Box3();
   const ray = new THREE.Raycaster();
   const origin = new THREE.Vector3(), dirv = new THREE.Vector3();
-  let model = null, alive = true, loaded = false, moved = false, baked = false;
+  let model = null, alive = true, loaded = false, moved = false, baked = false, partsLoaded = 0;
 
-  loader.load(url, (gltf) => {
-    if (!alive) { disposeScene(gltf.scene); return; }
-    model = gltf.scene;
-    model.traverse((o) => {
+  // One model, or a building made of several: [{ url, rot (deg about the vertical), t: [x, y, z] in Blender metres }]
+  const parts = Array.isArray(url) ? url : [{ url, rot: 0, t: [0, 0, 0] }];
+  model = new THREE.Group();
+  scene.add(model);
+  let pending = parts.length;
+  function adopt(root) {
+    root.traverse((o) => {
       if (!o.isMesh) return;
       const mats = Array.isArray(o.material) ? o.material : [o.material];
       const clear = mats.some((m) => m.transparent || m.opacity < 1);
@@ -213,7 +216,7 @@ export function createLobbyWalk(host, url, options) {
       // Surfaces baked in Blender already carry lighting, shadows and tone: draw them as they are.
       if (mats.length === 1 && mats[0].map && /^lit_/.test(mats[0].name || "")) {
         const map = mats[0].map;
-        map.anisotropy = renderer.capabilities.getMaxAnisotropy();
+        map.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
         o.material = new THREE.MeshBasicMaterial({ map, toneMapped: false });
         mats[0].dispose();
         o.castShadow = o.receiveShadow = false;
@@ -228,8 +231,12 @@ export function createLobbyWalk(host, url, options) {
       sun.intensity = 0.6;
       scene.background = new THREE.Color(0xcfe0ee);
     }
-    scene.add(model);
+    model.add(root);
+    root.updateMatrixWorld(true);
     bounds.setFromObject(model);
+  }
+  function ready() {
+    if (loaded) return;
     // Fit the shadow frustum to the model.
     const c = bounds.getCenter(new THREE.Vector3()), r = bounds.getSize(new THREE.Vector3()).length() / 2;
     sun.target.position.set(c.x, 0, c.z);
@@ -240,7 +247,28 @@ export function createLobbyWalk(host, url, options) {
     loaded = true;
     canvas.classList.add("ready");
     if (onReady) onReady();
-  }, undefined, (err) => { console.warn("lobby failed to load", url, err); });
+  }
+  // Plain boxes that close gaps between parts (stair shaft floor, cap and lintels).
+  for (const e of (opts.extras || [])) {
+    const w = e.hi[0] - e.lo[0], d = e.hi[1] - e.lo[1], h = e.hi[2] - e.lo[2];
+    const box = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), new THREE.MeshBasicMaterial({ color: e.color || "#e9ebe8", toneMapped: false }));
+    box.position.set(e.lo[0] + w / 2, e.lo[2] + h / 2, -(e.lo[1] + d / 2));
+    model.add(box);
+    solids.push(box);
+  }
+  parts.forEach((part, i) => {
+    loader.load(part.url, (gltf) => {
+      if (!alive) { disposeScene(gltf.scene); return; }
+      const t = part.t || [0, 0, 0];
+      const holder = new THREE.Group();
+      holder.position.set(t[0], t[2], -t[1]);
+      holder.rotation.y = THREE.MathUtils.degToRad(part.rot || 0);
+      holder.add(gltf.scene);
+      adopt(holder);
+      pending -= 1;
+      if (i === 0 || pending === 0) ready();      // the first part holds the starting point
+    }, undefined, (err) => { pending -= 1; console.warn("model failed to load", part.url, err); });
+  });
 
   // -- look
   function look(dx, dy, scale) {
@@ -364,6 +392,7 @@ export function createLobbyWalk(host, url, options) {
     pos() { return [+camera.position.x.toFixed(3), +camera.position.y.toFixed(3), +camera.position.z.toFixed(3)]; },
     heading() { return [+yaw.toFixed(3), +pitch.toFixed(3)]; },
     loaded() { return loaded; },
+    pending() { return pending; },
     // Deterministic stepping for checks: walk with the given input for `seconds`.
     simulate(input, seconds) {
       const base = { forward: 0, strafe: 0, left: false, right: false, run: false };

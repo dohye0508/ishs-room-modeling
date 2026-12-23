@@ -67,6 +67,12 @@ if (lobby.glb) {
                 photo: lobby.photo, start: [7.6, 4.6, 0] });
 }
 (window.VIEWER_SPACES || []).forEach((sp) => SPACES.push(sp));
+// The whole building: every space placed in one frame and joined by doors and stairs. It comes first.
+const building = window.VIEWER_BUILDING;
+if (building && building.parts && building.parts.length) {
+  SPACES.unshift({ id: "building", name: "건물 전체", parts: building.parts, extras: building.extras,
+                   poster: building.poster || lobby.poster, renders: building.renders || [], start: building.start });
+}
 
 const stage = $("stage"), strip = $("strip"), chips = $("spaces");
 stage.className = "stage frame";
@@ -94,7 +100,7 @@ function startWalk() {
   if (walk) { walk.setActive(true); return; }
   const sp = SPACES[spaceIndex];
   if (sp.poster) walkLayer.appendChild(el("img", { src: sp.poster, alt: "" }));
-  walk = createLobbyWalk(walkLayer, sp.glb, { start: sp.start, label: sp.name });
+  walk = createLobbyWalk(walkLayer, sp.parts || sp.glb, { start: sp.start, label: sp.name, extras: sp.extras });
   walkLayer.appendChild(el("p", { className: "hint", textContent: "WASD 이동 · 마우스 시선" }));
   window.__viewer = Object.assign(window.__viewer || {}, {
     pos: () => walk.pos(), heading: () => walk.heading(), loaded: () => walk.loaded(), feet: () => walk.feet(),
@@ -120,7 +126,7 @@ function showSpace(i) {
   spaceIndex = i;
   const sp = SPACES[i];
   items = [];
-  if (sp.glb) items.push({ kind: "walk", label: "걸어 보기", thumb: sp.poster });
+  if (sp.glb || sp.parts) items.push({ kind: "walk", label: "걸어 보기", thumb: sp.poster });
   (sp.renders || []).forEach((r) => items.push({ kind: "img", src: r.src }));
   if (sp.photo) items.push({ kind: "img", src: sp.photo, label: "원본" });
   strip.textContent = "";

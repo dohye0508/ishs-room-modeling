@@ -18,6 +18,13 @@ scene = bpy.context.scene
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"
 scene.cycles.samples = 16          # 가는 무늬가 모아레로 깨지지 않게 픽셀당 여러 번 표본
+
+# 공간별 노출 보정 (building.EXPOSURE)
+import os as _os, sys as _sys
+_sys.path.insert(0, _os.path.dirname(_os.path.abspath(__file__)))
+import building as _building
+bpy.context.scene.view_settings.exposure = _building.EXPOSURE.get(_os.path.splitext(_os.path.basename(bpy.data.filepath))[0], 0.0)
+print("EXPOSURE", bpy.context.scene.view_settings.exposure)
 scene.cycles.use_denoising = False
 scene.render.bake.margin = 6
 
@@ -178,6 +185,8 @@ def bake_lit(objs, tag):
     out, swaps = [], []
     for i, (name, obj) in enumerate(joined):
         out.append(obj)
+        if name.startswith("shell__"):
+            continue
         mat = obj.data.materials[0] if obj.data.materials else None
         bsdf, _ = base_source(mat)
         if not bsdf:
@@ -198,6 +207,10 @@ def bake_lit(objs, tag):
         a = area(obj)
         size = 4096 if a > 60 else 2048 if a > 8 else 1024 if a > 1 else 512 if a > 0.1 else 256
         size = min(size, int(os.environ.get("BAKE_MAX", "4096")))
+        if os.environ.get("BAKE_LEAN"):   # 여러 공간을 한꺼번에 띄우므로 텍스처를 아낀다
+            size = 1024 if a > 10 else 512 if a > 1.2 else 256
+        if os.environ.get("BAKE_RULE") == "building":   # 건물 전체: 구역·구간별로 나뉜 큰 표면
+            size = min(2048 if a > 260 else 1024 if a > 30 else 512 if a > 4 else 256, int(os.environ.get("BAKE_MAX", "2048")))
         if DEBUG:
             size = 256
             if i >= DEBUG:
@@ -236,15 +249,51 @@ def bake_lit(objs, tag):
 
 if MODE == "lit":
     name = ARGS[2]
+    if os.environ.get("LINK"):          # 건물로 잇기: 문·개구부를 뚫고 필요 없는 부분을 지운 뒤 굽는다
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import building
+        building.apply(os.environ["LINK"])
     objs = [o for o in scene.objects if o.type in {"MESH", "FONT"}]
+    keep = [k for k in os.environ.get("FURN_KEEP", "").split(",") if k]
+    if keep:      # 가구만 내보내기: 벽·바닥·천장은 빛 계산에만 쓰고 굽지도 내보내지도 않는다
+        from fnmatch import fnmatch
+        shells = {}
+        for o in objs:
+            names = [o.name] + ([o.parent.name] if o.parent else [])
+            if any(fnmatch(n, k) for n in names for k in keep) or o.type != "MESH":
+                continue
+            for slot in o.material_slots:
+                m = slot.material
+                if m is None or m.name.startswith("shell__"):
+                    continue
+                if m.name not in shells:
+                    c = m.copy(); c.name = "shell__" + m.name; shells[m.name] = c
+                slot.material = shells[m.name]
+            if not o.material_slots:
+                if "" not in shells:
+                    shells[""] = bpy.data.materials.new("shell__plain")
+                o.data.materials.append(shells[""])
     res = bake_lit(objs, name)
+    res = [o for o in res if ".shell__" not in o.name]
     select(res)
     bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}.glb"), use_selection=True, export_apply=True,
                               export_yup=True, export_image_format="JPEG", export_image_quality=88,
                               export_extras=True)
     log("EXPORTED", name, round((OUT / f"{name}.glb").stat().st_size / 1e6, 1), "MB")
+    for part in filter(None, os.environ.get("GLB_SPLIT", "").split(",")):   # 구역별로도 따로 내보낸다
+        sub = [o for o in res if o.name.startswith(f"{name}.{part}_")]
+        if sub:
+            select(sub)
+            bpy.ops.export_scene.gltf(filepath=str(OUT / f"{name}_{part}.glb"), use_selection=True, export_apply=True,
+                                      export_yup=True, export_image_format="JPEG", export_image_quality=88,
+                                      export_extras=True)
+            log("EXPORTED", f"{name}_{part}", len(sub), round((OUT / f"{name}_{part}.glb").stat().st_size / 1e6, 1), "MB")
 elif MODE == "scene":
     name = ARGS[2]
+    if os.environ.get("LINK"):          # 건물로 잇기: 문·개구부를 뚫고 필요 없는 부분을 지운 뒤 굽는다
+        sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+        import building
+        building.apply(os.environ["LINK"])
     objs = [o for o in scene.objects if o.type in {"MESH", "FONT"}]
     export(bake_group(objs, name), OUT / f"{name}.glb")
 else:
