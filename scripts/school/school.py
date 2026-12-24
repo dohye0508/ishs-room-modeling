@@ -43,7 +43,7 @@ def tactile(a, x0, x1, y0, y1, z=0.0):
     bx(a, "tactile", x0, x1, y0, y1, z, z + 0.005, "tactile", "#dca52c")
 
 
-def glazing(a, axis, c, us, z0, z1, rails, t=0.07, col=FRAME, glass=NIGHT, sol=True, open_bays=()):
+def glazing(a, axis, c, us, z0, z1, rails, t=0.07, col=FRAME, glass=NIGHT, sol=True, open_bays=(), clear=None):
     """금속 틀 유리벽. us = 세로대 중심들, rails = 가로대 중심 높이들. open_bays = {칸: 문 높이} 은 유리를 비운다."""
     b = 0.055
     zs = [z0 - 0.0] + list(rails) + [z1]
@@ -52,7 +52,8 @@ def glazing(a, axis, c, us, z0, z1, rails, t=0.07, col=FRAME, glass=NIGHT, sol=T
         for j, (r, s) in enumerate(zip(zs, zs[1:])):
             holes.append((p + b / 2, q - b / 2, r + (b if j == 0 else b / 2), s - (b if j == len(zs) - 2 else b / 2)))
     sheet(a, "frame", axis, c - t / 2, t, u0, u1, z0, z1, holes, None, col, **METAL)
-    sheet(a, "glass", axis, c - 0.006, 0.012, u0 + .01, u1 - .01, z0 + .01, z1 - .01, (), "glass", glass)
+    o = sheet(a, "glass", axis, c - 0.006, 0.012, u0 + .01, u1 - .01, z0 + .01, z1 - .01, (), "glass", glass)
+    if clear: o.data.materials.clear(); o.data.materials.append(mat("clear", *clear))
     if sol:
         solid(*((u0, c - .05, z0, u1, c + .05, z1) if axis == "x" else (c - .05, u0, z0, c + .05, u1, z1)))
 

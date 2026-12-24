@@ -177,8 +177,8 @@ def wall(a, axis, c, u, z, ops=(), neg=None, pos=None, skirt=(True, True), core=
 
 
 # 복도에서 볼 때 손잡이가 왼쪽 / 오른쪽인 홑문(본관 1~3층 영상에서 문마다 확인)
-HAND = {**{f"D{n}": "L" for n in "1_ELECTRON 1_MATH_ABEL_1 1_MATH_ABEL_2 1_MATH_OFFICE 1_PRINT 1_STAFF_3 1_STAFF_1 1_ADMIN_2 1_ADMIN_1 1_NEW_1 2_PREP_2 2_OFFICE 2_PREP_1 2_LAB1_2 2_REST_F 2_1_1_A 2_1_2_A 2_1_3_A 2_1_4_A 2_STAFF_1 3_2_b 3_2_d 3_x3 3_2_f 3_2_h".split()},
-        **{f"D{n}": "R" for n in "1_WORKSHOP 1_COMMITTEE_1 1_COMMITTEE_2 1_STAFF_2 1_STAFF_4 1_PRINCIPAL 2_REST_M 2_ROCK 2_POLAR 2_1_1_B 2_1_2_B 2_1_3_B 2_1_4_B 2_BROADCAST 3_STUDIO 3_2_a 3_2_c 3_2_e 3_2_g".split()}}
+HAND = {**{f"D{n}": "L" for n in "1_ELECTRON 1_MATH_ABEL_1 1_MATH_ABEL_2 1_MATH_OFFICE 1_PRINT 1_STAFF_3 1_STAFF_1 1_ADMIN_2 1_ADMIN_1 1_GUARD 1_NEW_1 2_PREP_2 2_OFFICE 2_PREP_1 2_LAB1_2 2_REST_F 2_1_1_A 2_1_2_A 2_1_3_A 2_1_4_A 2_STAFF_1 3_2_b 3_2_d 3_x3 3_2_f 3_2_h".split()},
+        **{f"D{n}": "R" for n in "1_WORKSHOP 1_COMMITTEE_1 1_COMMITTEE_2 1_STAFF_2 1_STAFF_4 1_PRINCIPAL 1_ADMIN_3 2_REST_M 2_ROCK 2_POLAR 2_1_1_B 2_1_2_B 2_1_3_B 2_1_4_B 2_BROADCAST 3_STUDIO 3_2_a 3_2_c 3_2_e 3_2_g".split()}}
 
 
 def door(kind, axis, c, u, z0, h, leaves=1, hinge=0, locked=False, thick=0.045, build=None, name=None):

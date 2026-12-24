@@ -577,7 +577,7 @@ try:
     pr.compute_device_type = "CUDA"; pr.get_devices()
     for d in pr.devices:
         d.use = d.type == "CUDA"
-    sc.cycles.device = "GPU"
+    sc.cycles.device = "CPU" if os.environ.get("BAKECPU") else "GPU"
 except Exception as e:                              # noqa: BLE001
     print("GPU 없음, CPU 로 계산", e)
 sc.cycles.samples, sc.cycles.use_adaptive_sampling = SPP, False
