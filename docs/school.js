@@ -85,9 +85,9 @@ const SHINE = {
   glass: { f0: 0.09, gloss: 0.85, rough: 0, metal: 0.7 }, clear: { f0: 0.05, gloss: 0.8, rough: 0, metal: 0 },
   metal: { f0: 0.32, gloss: 0.7, rough: 3.6, metal: 1 }, granite: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
   stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }, travert: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
-  gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true }, m_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floor: { f0: 0.06, gloss: 0.62, floor: true }, plank: { f0: 0.04, gloss: 0.5, floor: true }, c_floor: { f0: 0.08, gloss: 0.78, floor: true }, h_floorc: { f0: 0.06, gloss: 0.62, floor: true }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
+  gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true }, m_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floor: { f0: 0.06, gloss: 0.62, floor: true }, plank: { f0: 0.04, gloss: 0.5, floor: true }, c_floor: { f0: 0.08, gloss: 0.78, floor: true }, e_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floorc: { f0: 0.06, gloss: 0.62, floor: true }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
 };
-const FLOORS = [0, 1.5, 3, 4.2, 7.81, 11.41, 11.71, 15.01, 15.31, 18.41, 18.61, 19.26];   // heights where polished floors lie
+const FLOORS = [0, 1.5, 3, 4.2, 7.81, 11.2, 11.41, 11.71, 14.58, 15.01, 15.31, 17.94, 18.41, 18.61, 19.26];   // heights where polished floors lie
 
 export function createSchoolWalk(host, base, options) {
   const opts = options || {};
@@ -202,8 +202,8 @@ export function createSchoolWalk(host, base, options) {
     }
   }
 
-  // Two buildings share one space. Each data file says where its own origin lies; the nearest zones load first.
-  const SETS = opts.sets || ["school", "main"];
+  // The buildings share one space. Each data file says where its own origin lies; the nearest zones load first.
+  const SETS = opts.sets || ["school", "main", "lab"];
   const gap = (z) => {                                          // metres from the walker to the zone's box
     const [lo, hi] = z.cube, x = px(), y = py();
     return Math.hypot(Math.max(lo[0] - x, 0, x - hi[0]), Math.max(lo[1] - y, 0, y - hi[1]), 3 * Math.max(lo[2] - feet - 1, 0, feet - hi[2]));
@@ -339,7 +339,7 @@ export function createSchoolWalk(host, base, options) {
   let promptText = "";
   // Rooms nobody filmed: only their size comes from the floor plan, so say so while the walker is inside.
   const guess = [], note = document.createElement("div");
-  note.className = "hint guess"; note.textContent = "추정 · 안이 찍히지 않아 크기만 맞춘 방"; note.style.display = "none"; host.appendChild(note);
+  note.className = "hint guess"; note.textContent = "추정 · 영상에 안 찍혀 크기만 맞춘 곳"; note.style.display = "none"; host.appendChild(note);
   let guessing = false;
   function overlaps(b, x, y, r) { return x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1; }
   function updateDoors(dt) {

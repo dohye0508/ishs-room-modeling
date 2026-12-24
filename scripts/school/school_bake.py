@@ -16,8 +16,8 @@ from mathutils.bvhtree import BVHTree
 
 A = sys.argv[sys.argv.index("--") + 1:]
 OUT, RES, SPP = Path(__file__).parent / A[0], int(A[1]), int(A[2])
-MAIN, AREA = A[0] in ("out_main", "out_b"), {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
-RZ = lambda z, full=int(A[1]): full * 3 // 4 if z in ("c31", "c32", "c33") else (1024 if PROBE else min(2816, max(768, math.ceil(math.sqrt(AREA[z] / .86) * full * (.36 if z in ("r1", "r2", "r3") else 1) / 128) * 128))) if MAIN else full      # noqa: E731  교실은 작아서 그림도 작게
+MAIN, AREA = A[0] in ("out_main", "out_b", "out_c", "out_c1"), {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
+RZ = lambda z, full=int(A[1]): full * 3 // 4 if z in ("c31", "c32", "c33") else (1024 if PROBE else min(2816, max(768, math.ceil(math.sqrt(AREA[z] / .86) * full * (.36 if z in ("r1", "r2", "r3") or z.startswith("crm") else 1) / 128) * 128))) if MAIN else full      # noqa: E731  교실은 작아서 그림도 작게
 NOBAKE, PROBE = "nobake" in A[4:], "probe" in A[4:]      # probe: 안 보이거나 빛이 전혀 안 닿는 면을 찾아 keep.npy 로 저장
 PAT = json.loads((Path(__file__).parent / "viewer/assets/tex/patterns.json").read_text(encoding="utf-8"))
 DATA = json.loads((OUT / "school.json").read_text(encoding="utf-8"))
@@ -410,7 +410,7 @@ def glb(path, nodes):
                   "TEXCOORD_0": acc(t0.astype("<f4"), 5126, "VEC2", 34962),
                   "COLOR_0": acc(np.round(np.concatenate([rgb, np.ones((len(rgb), 1))], 1) * 65535).astype("<u2"), 5123, "VEC4", 34962, True),
                   "TEXCOORD_1": acc(np.round(np.clip(t1, 0, 1) * 65535).astype("<u2"), 5123, "VEC2", 34962, True)}
-            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss", "m_floor", "h_floor", "h_floorc", "plank", "c_floor"):
+            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss", "m_floor", "h_floor", "h_floorc", "plank", "c_floor", "e_floor"):
                 at["NORMAL"] = acc(nrm.astype("<f4"), 5126, "VEC3", 34962)
             big = len(pos) > 65535
             pr.append({"attributes": at, "material": mats[m],
