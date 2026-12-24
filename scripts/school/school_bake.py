@@ -431,8 +431,8 @@ for z in allz:
     AREA[z] = sum(s.w * s.h for s in isl if s.c is None)
     RES = RZ(z)
     dens, fill = pack(isl, RES)
-    if not PROBE and not NOBAKE and z in zones:
-        np.save(OUT / f"{z}_isl.npy", np.array([(s.x, s.y, s.px, s.py) for s in isl if s.c is None], np.int32))
+    if not PROBE and z in zones:
+        np.save(OUT / f"{z}_isl{'_n' if NOBAKE else ''}.npy", np.array([(s.x, s.y, s.px, s.py) for s in isl if s.c is None], np.int32))
     of = {}                                        # (객체, 면) -> 섬
     for s in isl:
         for i in s.faces:

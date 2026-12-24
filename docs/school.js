@@ -311,8 +311,9 @@ export function createSchoolWalk(host, base, options) {
       const cx = d.along ? THREE.MathUtils.clamp(px(), d.box.x0, d.box.x1) : d.c[0];
       const cy = d.along ? d.c[1] : THREE.MathUtils.clamp(py(), d.box.y0, d.box.y1);
       const dx = cx - px(), dy = cy - py(), dist = Math.hypot(dx, dy);
-      if (dist >= bestD || (dist > 0.5 && (dx * fx + dy * fy) / dist < 0.45)) continue;
-      best = d; bestD = dist;
+      const ahead = dist > 0.02 ? (dx * fx + dy * fy) / dist : 1, score = dist + (ahead < 0 ? 0.8 : 0);   // between two doors, the one being looked at
+      if (score >= bestD || (dist > 0.5 && ahead < 0.45)) continue;
+      best = d; bestD = score;
     }
     return best;
   }
