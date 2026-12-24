@@ -123,16 +123,21 @@ if "leak" in A[4:]:                                # 지워진 면이 걷는 자
                 fid += [base_ + j] * len(ts); own += [o] * len(ts)
         base_ += len(o.polys)
     assert base_ == len(K) and len(fid) == len(F), (base_, len(K), len(fid), len(F))
-    r2, hits, N = np.random.default_rng(7), {}, int(os.environ.get("RAYS", 1500000)); O_ = P[r2.integers(0, len(P), N)] + r2.normal(0, 1, (N, 3)) * (.18, .18, .12); D_ = r2.normal(0, 1, (N, 3)) * (1, 1, .55); D_ /= np.linalg.norm(D_, axis=1)[:, None]
-    for p, d in zip(O_.tolist(), D_.tolist()):
+    r2, hits, N = np.random.default_rng(7), {}, int(os.environ.get("RAYS", 1500000)); C_ = P[r2.integers(0, len(P), N)]; O_ = C_ + np.clip(r2.normal(0, 1, (N, 3)), -2, 2) * (.18, .18, .12); D_ = r2.normal(0, 1, (N, 3)) * (1, 1, .55); D_ /= np.linalg.norm(D_, axis=1)[:, None]
+    for c_, p, d in zip(C_.tolist(), O_.tolist(), D_.tolist()):
         loc, nn, i, L = tree.ray_cast(p, d, 25)
         if i is None or L < .25 or K[fid[i]] or own[i].leaf is not None or nn.dot(Vector(d)) > -.02:
             continue
+        o_ = Vector(p) - Vector(c_)
+        if o_.length > 1e-6 and tree.ray_cast(c_, o_, o_.length + .05)[0] is not None: continue           # 벽 너머로 밀려난 자리
         h = hits.setdefault(fid[i], [own[i], 0, loc, p]); h[1] += 1
     for f, (o, n, loc, eye) in sorted(hits.items(), key=lambda q: -q[1][1])[:40]:
         print("LEAK", o.zone, o.name, o.mat, n, [round(v, 2) for v in loc], "본 자리", [round(v, 2) for v in eye])
     hits = {f: h for f, h in hits.items() if not os.environ.get("ONLY") or h[0].zone in os.environ["ONLY"].split(",")}
     for f in hits: K[f] = True
+    ZN = {}
+    for h in hits.values(): ZN[h[0].zone] = ZN.get(h[0].zone, 0) + h[1]
+    print("LEAKZ", sorted(ZN.items(), key=lambda q: -q[1]))
     Z_ = sorted({h[0].zone for h in hits.values()}); print("LEAKS", len(hits), "faces zones", ",".join(Z_), "sec", round(time.time() - T0, 1), flush=True)
     if hits and not os.environ.get("DRY"): np.save(OUT / "keep.npy", K)
     sys.exit(0)
