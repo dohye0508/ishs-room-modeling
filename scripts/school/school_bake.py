@@ -115,6 +115,28 @@ def visible(pts, n):
     return False
 
 
+if "leak" in A[4:]:                                # 지워진 면이 걷는 자리에서 실제로 보이는 곳을 광선으로 찾아 keep.npy 에 되살린다
+    K = np.load(OUT / "keep.npy"); fid = []; own = []; base_ = 0
+    for o in objs:
+        if split(o.mat)[0] != "clear":
+            for j, ts in enumerate(o.tris):
+                fid += [base_ + j] * len(ts); own += [o] * len(ts)
+        base_ += len(o.polys)
+    assert base_ == len(K) and len(fid) == len(F), (base_, len(K), len(fid), len(F))
+    r2, hits, N = np.random.default_rng(7), {}, int(os.environ.get("RAYS", 1500000)); O_ = P[r2.integers(0, len(P), N)] + r2.normal(0, 1, (N, 3)) * (.18, .18, .12); D_ = r2.normal(0, 1, (N, 3)) * (1, 1, .55); D_ /= np.linalg.norm(D_, axis=1)[:, None]
+    for p, d in zip(O_.tolist(), D_.tolist()):
+        loc, nn, i, L = tree.ray_cast(p, d, 25)
+        if i is None or L < .25 or K[fid[i]] or own[i].leaf is not None or nn.dot(Vector(d)) > -.02:
+            continue
+        h = hits.setdefault(fid[i], [own[i], 0, loc, p]); h[1] += 1
+    for f, (o, n, loc, eye) in sorted(hits.items(), key=lambda q: -q[1][1])[:40]:
+        print("LEAK", o.zone, o.name, o.mat, n, [round(v, 2) for v in loc], "본 자리", [round(v, 2) for v in eye])
+    hits = {f: h for f, h in hits.items() if not os.environ.get("ONLY") or h[0].zone in os.environ["ONLY"].split(",")}
+    for f in hits: K[f] = True
+    Z_ = sorted({h[0].zone for h in hits.values()}); print("LEAKS", len(hits), "faces zones", ",".join(Z_), "sec", round(time.time() - T0, 1), flush=True)
+    if hits and not os.environ.get("DRY"): np.save(OUT / "keep.npy", K)
+    sys.exit(0)
+
 kept = total = 0
 PART = os.environ.get("PART")                      # "i/n": 보이는 면 찾기만 n 갈래로 나눠 한다
 if PART:

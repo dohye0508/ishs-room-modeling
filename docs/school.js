@@ -203,7 +203,7 @@ export function createSchoolWalk(host, base, options) {
   }
 
   // The buildings share one space. Each data file says where its own origin lies; the nearest zones load first.
-  const SETS = opts.sets || ["school", "main", "lab"];
+  const SETS = opts.sets || ["school", "main", "lab", "lab1"];
   const gap = (z) => {                                          // metres from the walker to the zone's box
     const [lo, hi] = z.cube, x = px(), y = py();
     return Math.hypot(Math.max(lo[0] - x, 0, x - hi[0]), Math.max(lo[1] - y, 0, y - hi[1]), 3 * Math.max(lo[2] - feet - 1, 0, feet - hi[2]));
