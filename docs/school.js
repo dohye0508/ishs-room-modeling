@@ -85,7 +85,7 @@ const SHINE = {
   glass: { f0: 0.09, gloss: 0.85, rough: 0, metal: 0.7 }, clear: { f0: 0.05, gloss: 0.8, rough: 0, metal: 0 },
   metal: { f0: 0.32, gloss: 0.7, rough: 3.6, metal: 1 }, granite: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
   stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }, travert: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
-  gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true }, m_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floor: { f0: 0.06, gloss: 0.62, floor: true }, plank: { f0: 0.04, gloss: 0.5, floor: true }, h_floorc: { f0: 0.06, gloss: 0.62, floor: true }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
+  gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true }, m_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floor: { f0: 0.06, gloss: 0.62, floor: true }, plank: { f0: 0.04, gloss: 0.5, floor: true }, c_floor: { f0: 0.08, gloss: 0.78, floor: true }, h_floorc: { f0: 0.06, gloss: 0.62, floor: true }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
 };
 const FLOORS = [0, 1.5, 3, 4.2, 7.81, 11.41, 11.71, 15.01, 15.31, 18.41, 18.61, 19.26];   // heights where polished floors lie
 

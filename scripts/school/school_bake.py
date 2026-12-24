@@ -410,7 +410,7 @@ def glb(path, nodes):
                   "TEXCOORD_0": acc(t0.astype("<f4"), 5126, "VEC2", 34962),
                   "COLOR_0": acc(np.round(np.concatenate([rgb, np.ones((len(rgb), 1))], 1) * 65535).astype("<u2"), 5123, "VEC4", 34962, True),
                   "TEXCOORD_1": acc(np.round(np.clip(t1, 0, 1) * 65535).astype("<u2"), 5123, "VEC2", 34962, True)}
-            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss", "m_floor", "h_floor", "h_floorc", "plank"):
+            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss", "m_floor", "h_floor", "h_floorc", "plank", "c_floor"):
                 at["NORMAL"] = acc(nrm.astype("<f4"), 5126, "VEC3", 34962)
             big = len(pos) > 65535
             pr.append({"attributes": at, "material": mats[m],
