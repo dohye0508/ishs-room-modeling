@@ -250,7 +250,7 @@ def wood_door(a, x, face, d, z0, hall, room=None, sign_side=0, w=1.0):
     k.tx(k.plate(e, "frame", 0, 0, .19, y=.17, col=WOOD_D, fin="WOOD",
                  shapes=[R(w + .13, top + .02, (0, top / 2 - .01)), R(w, 2.03, (0, 1.015)), R(w, top - 2.13, (0, (top + 2.05) / 2))]),
          "wood")
-    k.tx(k.plate(e, "transom", w, top - 2.13, .01, y=.08, z=(top + 2.05) / 2, col="#2a3438", **PL), "glass")
+    k.tx(k.plate(e, "transom", w, top - 2.13, .01, y=.08, z=(top + 2.05) / 2, col=globals().get("TRANSOM", "#2a3438"), **PL), "glass")
     if room:
         door("wood", "x", face - d * .06, (x - w / 2, x + w / 2), z0, 2.02, 1, hinge=0 if d < 0 else 1,
              build=wood_leaf, name=room)

@@ -41,7 +41,7 @@ def main(x, y, z, a): return [round(x - 71.71, 2), round(y + 23.55, 2), round(z 
 if (ROOT / "viewer" / "assets" / "main" / "school.json").exists():
     SPOTS += [("mhall", "본관 중앙 홀", main(0, 7.6, 0, 180)), ("mlib", "본관 1층 로비", main(27.6, -5.2, 0, 8)), ("m1f", "본관 1층 복도", main(21, 7.1, 0, 90)), ("cafe", "북카페", main(-21.2, -4.6, 0, -40)), ("history", "역사관", main(21.6, -4.4, 0, 60)),
               ("imagine", "무한상상실", main(-15, -14.5, 0, -50)), ("m2f", "본관 2층", main(-24, 7.1, 3.6, -90)), ("m3f", "본관 3층", main(16.5, 7.1, 7.2, 90)), ("m4f", "입지관", main(-23.5, 11.4, 10.8, -90)), ("bridge", "구름다리", main(-29.3, 7.0, 3.6, 90)), ("walkway", "지붕길", main(28.9, -10.2, 0, 180))]
-    SPOTS.insert(5, ("corridor3f", "3층 복도", [-7.5, -1.3, 7.8, -90]))
+    SPOTS.insert(5, ("corridor3f", "3층 복도", [-7.5, -1.0, 7.8, -88]))
 SKIP = os.environ.get("SKIP", "").split(","); SPOTS = [q for q in SPOTS if q[0] not in SKIP]                  # 아직 못 올리는 자리
 if "posters" in sys.argv:                                     # 대표 사진: 서버(8778)를 켜 두고 python make_spaces.py posters [이름,이름]
     pick = [q for q in SPOTS if len(sys.argv) < 3 or q[0] in sys.argv[2].split(",")]

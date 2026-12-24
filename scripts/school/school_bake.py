@@ -16,7 +16,7 @@ from mathutils.bvhtree import BVHTree
 
 A = sys.argv[sys.argv.index("--") + 1:]
 OUT, RES, SPP = Path(__file__).parent / A[0], int(A[1]), int(A[2])
-MAIN, AREA = A[0] == "out_main", {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
+MAIN, AREA = A[0] in ("out_main", "out_b"), {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
 RZ = lambda z, full=int(A[1]): full * 3 // 4 if z in ("c31", "c32", "c33") else (1024 if PROBE else min(2816, max(768, math.ceil(math.sqrt(AREA[z] / .86) * full * (.36 if z in ("r1", "r2", "r3") else 1) / 128) * 128))) if MAIN else full      # noqa: E731  교실은 작아서 그림도 작게
 NOBAKE, PROBE = "nobake" in A[4:], "probe" in A[4:]      # probe: 안 보이거나 빛이 전혀 안 닿는 면을 찾아 keep.npy 로 저장
 PAT = json.loads((Path(__file__).parent / "viewer/assets/tex/patterns.json").read_text(encoding="utf-8"))
@@ -128,6 +128,10 @@ if MAIN:
         o.sig = hashlib.md5(o.name.encode() + np.round(o.co, 4).tobytes() + str(len(o.polys)).encode()).hexdigest()
     NEW, todo_ = {}, [o for o in objs if o.sig not in CACHE]
     print("CACHED", len(objs) - len(todo_), "todo", len(todo_), flush=True)
+    if os.environ.get("SAVEKEEP"):                 # 지금 판의 보이는 면을 물체 서명으로 저장: 다음 판에서 안 바뀐 물체는 그대로 써서 조각 배치가 유지된다
+        K0 = np.load(OUT / "keep.npy"); n0, KS = 0, {}
+        for o in objs: KS[o.sig] = K0[n0:n0 + len(o.polys)].copy(); n0 += len(o.polys)
+        assert n0 == len(K0); (OUT / "keepsig.pkl").write_bytes(pickle.dumps(KS)); print("KEEPSIG", len(KS), flush=True); sys.exit(0)
     if PART:                                       # 물체 단위로 나눠 맡는다
         mine = sorted(todo_, key=lambda o: -len(o.polys))[PI::PN]; mine_ids = {id(o) for o in mine}
 KEEP = None if PART else (np.concatenate([CACHE.get(o.sig, np.ones(len(o.polys), bool)) for o in objs]) if MAIN else np.logical_or.reduce([np.load(f) for f in sorted(OUT.glob("vis_*.npy"))])) if PROBE else np.load(OUT / "keep.npy")
@@ -348,7 +352,11 @@ def uv0(o, ts, n, rnd):
         tri = q[:3]; m = np.cross(tri[1] - tri[0], tri[2] - tri[0])
     k = int(np.argmax(np.abs(m)))
     iu, iv = [(1, 2), (0, 2), (0, 1)][k]
-    if kind in ("wood", "metal"):
+    if kind in ("m_floor", "h_floor", "h_floorc") and k == 2 and o.axis:      # 본관 바닥: 본관 좌표에 맞춰 깐다
+        x, y = p[:, 0] + 71.71, p[:, 1] - 23.55; sz = PAT[kind]["size"]; oy = 0.
+        if kind == "m_floor": y, oy = (y, -7.09) if y.min() > -.01 else (-y, -7.09) if y.max() < .01 else (y, -7.09)
+        return np.stack([x / sz + (.5 if kind == "h_floorc" else 0), -(y + oy) / sz], 1)
+    if kind in ("wood", "mwood", "metal"):
         L = np.ptp(all_, axis=0)
         if L[iv] > L[iu]:
             iu, iv = iv, iu
@@ -402,7 +410,7 @@ def glb(path, nodes):
                   "TEXCOORD_0": acc(t0.astype("<f4"), 5126, "VEC2", 34962),
                   "COLOR_0": acc(np.round(np.concatenate([rgb, np.ones((len(rgb), 1))], 1) * 65535).astype("<u2"), 5123, "VEC4", 34962, True),
                   "TEXCOORD_1": acc(np.round(np.clip(t1, 0, 1) * 65535).astype("<u2"), 5123, "VEC2", 34962, True)}
-            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss"):
+            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss", "m_floor", "h_floor", "h_floorc", "plank"):
                 at["NORMAL"] = acc(nrm.astype("<f4"), 5126, "VEC3", 34962)
             big = len(pos) > 65535
             pr.append({"attributes": at, "material": mats[m],
@@ -586,5 +594,11 @@ for z in zones:
     bpy.data.images.remove(img)
     print("BAKED", z, "sec", round(time.time() - t, 1), flush=True)
 if PROBE:
+    if MAIN and (OUT / "keepsig.pkl").exists():
+        KS = pickle.loads((OUT / "keepsig.pkl").read_bytes()); n0 = m0 = 0
+        for o in objs:
+            if o.sig in KS and len(KS[o.sig]) == len(o.polys): alive[n0:n0 + len(o.polys)] = KS[o.sig]; m0 += 1
+            n0 += len(o.polys)
+        print("KEEPSAME", m0, "/", len(objs))
     np.save(OUT / "keep.npy", alive)
     print("KEEP", int(alive.sum()), "/", total)
