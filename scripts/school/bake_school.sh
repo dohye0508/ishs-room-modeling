@@ -9,4 +9,4 @@ Z=$(echo "${3:-lobby,hall,corr2,aud,c31,c32,c33,study}" | sed 's/^all$/lobby,hal
 python lm_fill.py out_school $Z
 "$B" -b --factory-startup --python-exit-code 1 --python lm_oidn.py -- out_school $Z 2>&1 | grep -E "^OIDN|Error|line [0-9]+, in"
 python lm_encode.py out_school $Z
-python export_school.py
+python export_school.py; python -X utf8 recolor.py | grep school

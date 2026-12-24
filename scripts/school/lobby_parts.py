@@ -5,6 +5,7 @@ from kit import *
 from kit import tx as _tx
 H = 2.84
 LIME, NAVY = "#b5c832", "#1d2a4a"
+SOFA_L, SOFA_N = "#a2ac40", "#2b4353"
 
 
 def tx(o, kind, **kw):
@@ -18,46 +19,35 @@ def column(a, s=0.7):
 
 
 def sofa(a, half_deg):
-    """원점 = 원탁 중심. 소파는 +Y 쪽에 놓이고 안쪽(-Y)을 향한다. 부채꼴 호 형태."""
+    """원점 = 원탁 중심. 부채꼴 소파(v01 1~5초를 보고 다시 만듦): 연두 등받이 껍데기 + 남색 앉는 덩어리 + 가는 쇠다리. 등받이 82 cm, 앉는 높이 44 cm"""
     L = 3.0
 
     def wedge(a0, a1):
-        p0 = [L * math.sin(math.radians(a0)), L * math.cos(math.radians(a0))]
-        p1 = [L * math.sin(math.radians(a1)), L * math.cos(math.radians(a1))]
-        return [{"type": "LINE", "start": [0, 0], "end": p0}, {"type": "LINE", "start": p0, "end": p1},
-                {"type": "LINE", "start": p1, "end": [0, 0]}]
+        p0, p1 = [[L * math.sin(math.radians(q)), L * math.cos(math.radians(q))] for q in (a0, a1)]
+        return [{"type": "LINE", "start": [0, 0], "end": p0}, {"type": "LINE", "start": p0, "end": p1}, {"type": "LINE", "start": p1, "end": [0, 0]}]
 
-    def sector(name, r0, r1, z0, h, col, fin="FABRIC", fillet=0.02, a0=None, a1=None):
-        a0 = -half_deg if a0 is None else a0
-        a1 = half_deg if a1 is None else a1
-        return part(a, name, [C(r1), C(r0)], h, loc=(0, 0, z0), fillet=fillet, col=col, fin=fin, rough=0.8,
-                    cuts=[{"shapes": wedge(a0, a1), "offset": -0.02, "depth": h + 0.04, "op": "INTERSECT"}])
+    def sector(name, r0, r1, z0, h, col, fillet=.02, m=0.0):
+        return tx(part(a, name, [C(r1), C(r0)], h, loc=(0, 0, z0), fillet=fillet, col=col, fin="PLASTIC", rough=.5,
+                       cuts=[{"shapes": wedge(-half_deg + m, half_deg - m), "offset": -.02, "depth": h + .04, "op": "INTERSECT"}]), "hide")
 
-    arm = 5.5
-    sector("plinth", 0.86, 1.43, 0.0, 0.07, "#141516", "PLASTIC", 0)
-    sector("shell", 0.80, 1.48, 0.07, 0.22, LIME, fillet=0.03)
-    sector("back", 1.30, 1.48, 0.27, 0.50, LIME, fillet=0.04)
-    for a0, a1 in ((-half_deg, -half_deg + arm), (half_deg - arm, half_deg)):
-        sector("arm", 0.785, 1.488, 0.275, 0.30, LIME, fillet=0.04, a0=a0 - (.7 if a0 < 0 else 0), a1=a1 + (.7 if a0 > 0 else 0))   # 등받이·몸통보다 조금 튀어나와 면이 겹치지 않는다
-    inner = half_deg - arm - 0.6
-    n = 3 if half_deg > 36 else 2
-    step = 2 * inner / n
-    for i in range(n):
-        a0, a1 = -inner + i * step + 0.5, -inner + (i + 1) * step - 0.5
-        sector("seat", 0.79, 1.24, 0.27, 0.17, NAVY, fillet=0.035, a0=a0, a1=a1)
-        sector("back_pad", 1.2, 1.32, 0.42, 0.31, NAVY, fillet=0.03, a0=a0, a1=a1)
-    sector("piping", 1.475, 1.49, 0.26, 0.012, "#8a9a22", fillet=0)
+    sector("back", 1.335, 1.475, .13, .69, SOFA_L, fillet=.045)
+    sector("lip", 1.318, 1.345, .40, .385, SOFA_L, fillet=.012, m=1.2)                    # 등받이 안쪽 도톰한 면
+    sector("block", .80, 1.345, .13, .235, SOFA_N, fillet=.012, m=.5)
+    sector("seat", .785, 1.33, .368, .075, SOFA_N, fillet=.028, m=.2)                    # 앉는 방석: 앞으로 조금 나옴
+    for q in (-half_deg + 5, 0, half_deg - 5):
+        for r in (.88, 1.40):
+            x, y = r * math.sin(math.radians(q)), r * math.cos(math.radians(q)); cyl(a, "foot", .013, .125, (x, y, .008), "Z", col="#b9bcbd", **METAL); cyl(a, "pad", .019, .010, (x, y, 0), "Z", col="#2a2b2d", **PL)
 
 
 def round_table(a):
-    tx(cyl(a, "top", 0.43, 0.025, (0, 0, 0.43), "Z", col="#f6f6f3", rough=0.15, fillet=0.008, **PL), "stone_white")
-    W = dict(fin="PLASTIC", col="#eeeeeb", rough=0.3)
-    for i in range(4):
-        ang = math.radians(45 + 90 * i)
-        cyl(a, "leg", 0.011, 0.43, (0.3 * math.cos(ang), 0.3 * math.sin(ang), 0), "Z", **W)
-    for z, r in ((0.10, 0.3), (0.405, 0.3)):
-        part(a, "leg_ring", [C(0.011, (r, 0))], 0, loc=(0, 0, z), plane="XZ", revolve={"axis": "Z", "segments": 64},
-             **W)
+    """흰 원탁: 얇은 상판 + 아래로 벌어진 다리 세 개"""
+    import bpy
+    from mathutils import Vector
+    tx(cyl(a, "top", .41, .024, (0, 0, .446), "Z", col="#f3f2ee", rough=.15, fillet=.008, **PL), "stone_white")
+    cyl(a, "under", .20, .014, (0, 0, .432), "Z", col="#c9cbcb", **METAL)
+    for q in (80, 200, 320):
+        c, s = math.cos(math.radians(q)), math.sin(math.radians(q)); p, u = Vector((.17 * c, .17 * s, .435)), Vector((.33 * c, .33 * s, .004)); d = p - u
+        o = cyl(a, "leg", .014, d.length, (0, 0, 0), "Z", col="#c4c6c5", **METAL); o.rotation_mode = "QUATERNION"; o.rotation_quaternion = d.to_track_quat("Z", "Y"); o.location = u
 
 
 def plaque(a):
@@ -90,7 +80,7 @@ def tv_stand(a):
 
 
 def wall_plate(a):
-    plate(a, "plate", 0.17, 0.26, 0.006, col=STEEL, rough=0.25, fillet=0.0015, **METAL)
+    plate(a, "plate", 0.17, 0.26, 0.006, col="#8f8a80", rough=0.25, fillet=0.0015, **METAL)
     plate(a, "sockets", 0, 0, 0.002, y=-0.006, col="#2c2d2f", **PL,
           shapes=[C(0.02, (0, 0.07)), C(0.02, (0, 0.0)), R(0.03, 0.02, (0, -0.075))])
     plate(a, "screws", 0, 0, 0.001, y=-0.006, col="#8d9093", **METAL,

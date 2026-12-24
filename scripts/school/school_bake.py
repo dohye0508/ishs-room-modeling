@@ -16,12 +16,12 @@ from mathutils.bvhtree import BVHTree
 
 A = sys.argv[sys.argv.index("--") + 1:]
 OUT, RES, SPP = Path(__file__).parent / A[0], int(A[1]), int(A[2])
-MAIN, AREA = A[0] in ("out_main", "out_b", "out_c", "out_c1"), {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
+MAIN, AREA = A[0] in ("out_main", "out_b", "out_c", "out_c1", "out_l"), {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
 RZ = lambda z, full=int(A[1]): full * 3 // 4 if z in ("c31", "c32", "c33") else (1024 if PROBE else min(2816, max(768, math.ceil(math.sqrt(AREA[z] / .86) * full * (.36 if z in ("r1", "r2", "r3") or z.startswith("crm") else 1) / 128) * 128))) if MAIN else full      # noqa: E731  교실은 작아서 그림도 작게
 NOBAKE, PROBE = "nobake" in A[4:], "probe" in A[4:]      # probe: 안 보이거나 빛이 전혀 안 닿는 면을 찾아 keep.npy 로 저장
 PAT = json.loads((Path(__file__).parent / "viewer/assets/tex/patterns.json").read_text(encoding="utf-8"))
 DATA = json.loads((OUT / "school.json").read_text(encoding="utf-8"))
-UNLIT = {"emit", "glass", "clear"}
+UNLIT = {"emit", "glass", "clear", "milk"}
 FIT = {"img", "paper", "poster"}                  # 판 하나에 그림 한 장이 꽉 차는 종류
 T0 = time.time()
 dg = bpy.context.evaluated_depsgraph_get()
@@ -87,29 +87,21 @@ for o in objs:
 V = np.concatenate(V)
 tree = BVHTree.FromPolygons(V.tolist(), F, all_triangles=True)
 P = np.array(DATA["probes"])
+if (OUT / "walk.json").exists():                   # 실제로 걸어갈 수 있는 모든 자리(walkpts.mjs)의 눈높이: 계단·계단참이 빠지지 않게
+    W_ = np.array(json.loads((OUT / "walk.json").read_text())); P = np.concatenate([P, W_ + [0, 0, 1.5], W_[::2] + [0, 0, .75], W_[1::2] + [0, 0, 2.12]])
 rng = np.random.default_rng(1)
 
 
 def visible(pts, n):
-    if MAIN:                                       # 14 m 안쪽 자리에서만 (복도 끝에서 봐도 그 사이 자리에서 이미 보인다)
-        near = P[((P - pts[0]) ** 2).sum(1) < 14 ** 2]
-        if not len(near):
-            return False
-    else:
-        near = P
+    d = P - pts[0]; r2 = (d ** 2).sum(1); near = np.nonzero((r2 < 14 ** 2) & (d @ n > .02))[0]       # 14 m 안쪽 자리에서만 (복도 끝에서 봐도 그 사이 자리에서 이미 보인다)
+    if not len(near):
+        return False
+    o = near[np.argsort(r2[near])]; o = np.concatenate([o[:14], o[14:60:4], o[60:][::max(1, (len(o) - 60) // 30 + 1)]] if len(o) > 60 else [o]); C = P[o]
     for p in pts:
-        q = p + n * .006
-        d = near - q
-        side = d @ n
-        ok = np.nonzero(side > .02)[0]
-        if not len(ok):
-            continue
-        dist = np.linalg.norm(d[ok], axis=1)
-        order = ok[np.argsort(dist)]
-        pick = np.concatenate([order[:10], order[10:60:5], order[60::max(1, len(order) // 14)]])
-        qv = Vector(q)
-        for i in pick:
-            v = Vector(near[i] - q); L = v.length
+        q = p + n * .006; qv = Vector(q); D = C - q
+        for v, s in zip(D.tolist(), D @ n):
+            if s <= .02: continue
+            v = Vector(v); L = v.length
             if tree.ray_cast(qv, v / L, L)[0] is None:
                 return True
     return False
@@ -123,7 +115,7 @@ if "leak" in A[4:]:                                # 지워진 면이 걷는 자
                 fid += [base_ + j] * len(ts); own += [o] * len(ts)
         base_ += len(o.polys)
     assert base_ == len(K) and len(fid) == len(F), (base_, len(K), len(fid), len(F))
-    r2, hits, N = np.random.default_rng(7), {}, int(os.environ.get("RAYS", 1500000)); C_ = P[r2.integers(0, len(P), N)]; O_ = C_ + np.clip(r2.normal(0, 1, (N, 3)), -2, 2) * (.18, .18, .12); D_ = r2.normal(0, 1, (N, 3)) * (1, 1, .55); D_ /= np.linalg.norm(D_, axis=1)[:, None]
+    r2, hits, N = np.random.default_rng(int(os.environ.get("SEED", 7))), {}, int(os.environ.get("RAYS", 1500000)); C_ = P[r2.integers(0, len(P), N)]; O_ = C_ + np.clip(r2.normal(0, 1, (N, 3)), -2, 2) * (.18, .18, .12); D_ = r2.normal(0, 1, (N, 3)) * (1, 1, .55); D_ /= np.linalg.norm(D_, axis=1)[:, None]
     for c_, p, d in zip(C_.tolist(), O_.tolist(), D_.tolist()):
         loc, nn, i, L = tree.ray_cast(p, d, 25)
         if i is None or L < .25 or K[fid[i]] or own[i].leaf is not None or nn.dot(Vector(d)) > -.02:
@@ -139,6 +131,7 @@ if "leak" in A[4:]:                                # 지워진 면이 걷는 자
     for h in hits.values(): ZN[h[0].zone] = ZN.get(h[0].zone, 0) + h[1]
     print("LEAKZ", sorted(ZN.items(), key=lambda q: -q[1]))
     Z_ = sorted({h[0].zone for h in hits.values()}); print("LEAKS", len(hits), "faces zones", ",".join(Z_), "sec", round(time.time() - T0, 1), flush=True)
+    if os.environ.get("SEED"): np.save(OUT / f"leakhit_{os.environ['SEED']}.npy", np.array(sorted(hits), np.int64)); sys.exit(0)      # 여러 갈래로 나눠 쏘고 leak4.sh 가 모은다
     if hits and not os.environ.get("DRY"): np.save(OUT / "keep.npy", K)
     sys.exit(0)
 
@@ -147,10 +140,10 @@ PART = os.environ.get("PART")                      # "i/n": 보이는 면 찾기
 if PART:
     PI, PN = map(int, PART.split("/")); vis = np.zeros(sum(len(o.polys) for o in objs), bool)
 import hashlib, pickle  # noqa: E401,E402
-CACHE = {}                                         # 물체 모양이 그대로면 지난번 결과를 다시 쓴다 (본관만)
+CACHE, PRIOR = {}, {}                                         # 물체 모양이 그대로면 지난번 결과를 다시 쓴다 (본관만)
 if MAIN:
-    for f in OUT.glob("cache_*.pkl"):
-        CACHE.update(pickle.loads(f.read_bytes()))
+    for f in sorted(OUT.glob("cachew_*.pkl")): CACHE.update(pickle.loads(f.read_bytes()))
+    for f in sorted(OUT.glob("cache_*.pkl")): PRIOR.update(pickle.loads(f.read_bytes()))       # 예전(눈 위치가 적던) 결과: 보인다고 한 면만 믿고, 안 보인다고 한 면은 다시 본다
     for o in objs:
         o.sig = hashlib.md5(o.name.encode() + np.round(o.co, 4).tobytes() + str(len(o.polys)).encode()).hexdigest()
     NEW, todo_ = {}, [o for o in objs if o.sig not in CACHE]
@@ -165,7 +158,7 @@ KEEP = None if PART else (np.concatenate([CACHE.get(o.sig, np.ones(len(o.polys),
 for o in objs:
     if PART and MAIN and id(o) not in mine_ids:
         o.faces = []; total += len(o.polys); continue
-    t_start = total
+    t_start = total; old = PRIOR.get(o.sig) if PART and MAIN else None
     o.faces = []                                   # (삼각형들, 법선, 넓이, 정점 번호)
     for poly, ts in zip(o.polys, o.tris):
         c = o.co[np.array(ts)]
@@ -176,7 +169,7 @@ for o in objs:
         if s < 1e-9 or (KEEP is not None and not KEEP[total - 1]) or (PART and not MAIN and total % PN != PI):
             continue
         n = cr.sum(0) / np.linalg.norm(cr.sum(0))
-        if o.leaf is None and KEEP is None:
+        if o.leaf is None and KEEP is None and not (old is not None and old[total - 1 - t_start]):
             big = np.argsort(-ar)[:4]
             pts = [c[i].mean(0) for i in big]
             if s > .02:
@@ -193,7 +186,7 @@ for o in objs:
 print("VISIBLE", kept, "/", total, round(time.time() - T0, 1), flush=True)
 
 if PART and MAIN:
-    (OUT / f"cache_{int(time.time())}_{PI}.pkl").write_bytes(pickle.dumps(NEW))
+    (OUT / f"cachew_{int(time.time())}_{PI}.pkl").write_bytes(pickle.dumps(NEW))
     sys.exit(0)
 if PART:
     np.save(OUT / f"vis_{PI}.npy", vis)
@@ -576,7 +569,8 @@ pr = bpy.context.preferences.addons["cycles"].preferences
 try:
     pr.compute_device_type = "CUDA"; pr.get_devices()
     for d in pr.devices:
-        d.use = d.type == "CUDA"
+        d.use = d.type == "CUDA" or (d.type == "CPU" and bool(os.environ.get("BAKEHYB")))     # BAKEHYB=1: 그래픽카드를 다른 프로그램과 나눠 쓸 때 CPU 도 함께
+    if os.environ.get("BAKEHYB"): sc.render.threads_mode = "FIXED"; sc.render.threads = 9
     sc.cycles.device = "CPU" if os.environ.get("BAKECPU") else "GPU"
 except Exception as e:                              # noqa: BLE001
     print("GPU 없음, CPU 로 계산", e)

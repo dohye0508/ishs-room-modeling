@@ -170,12 +170,18 @@ def alu_window(a, axis, c, face, u0, u1, z0, z1, cols=2, split=None, sill=True, 
         for h in holes[:cols]:
             m = (h[0] + h[1]) / 2
             q = c + face * .035
-            sheet(a, "latch", axis, q - .01, .02, m - .05, m + .05, z0 + .10, z0 + .125, (), "plain", "#f0f0ee")
+            s0, s1 = sorted((c + face * .012, c + face * .040)); sheet(a, "sash", axis, s0, s1 - s0, h[0] - .008, h[1] + .008, h[2] - .008, h[3] + .008, [(h[0] + .034, h[1] - .034, h[2] + .036, h[3] - .036)], None, "#d2d6d9", **PL)
+            sheet(a, "latch", axis, q - .01 + face * .016, .02, m - .05, m + .05, z0 + .10, z0 + .125, (), "plain", "#f0f0ee")
     if sill:
         w = c + face * deep
         lo, hi = min(c, w + face * .02), max(c, w + face * .02)
         bx(a, "sill", *((u0 - .02, u1 + .02, lo, hi) if axis == "x" else (lo, hi, u0 - .02, u1 + .02)), z0 - .03, z0,
            "plain", "#2c2b2c")
+
+
+def pic(a, name, axis, c0, t, a0, a1, z0, z1, img):
+    """그림을 붙인 얇은 판"""
+    o = sheet(a, name, axis, c0, t, a0, a1, z0, z1, (), "plain", "#cfcfcf"); o.data.materials[0] = sk.mat("img", img); return o
 
 
 def sign(a, x, face, z, d, col="#8a2330"):
@@ -207,25 +213,22 @@ def hydrant(a, axis, c, d, u0, u1, z0, z1):
 
 
 def padded_leaf(e, w, h):
-    """강당 문짝: 짙은 갈색 문 + 금색 테 + 남색 누빔 판(은색 단추). 앞뒤 같은 모양."""
-    BR, NV, GD = "#3a2b28", "#1a1f3c", "#c9a04e"
+    """강당 문짝(v01 2·38·74 사진): 거의 검은 문 + 금색 두 겹 테 + 검은 남색 누빔 가죽(은색 단추) + 양끝이 은색인 검은 막대 손잡이. 앞뒤 같은 모양."""
+    BR, GD = "#231c1d", "#a97f3e"
     k.tx(box(e, "leaf", (w, .042, h - .012), (w / 2 + .002, 0, .008), col=BR, **PL), "leather")
     px, pw, z0, z1 = w / 2, w - .30, .13, h - .17
     zc, ph = (z0 + z1) / 2, z1 - z0
     for d in (-1, 1):
         y = d * .021
         loc = lambda t: y if d > 0 else y - t  # noqa: E731
-        part(e, "gold", [R(pw + .06, ph + .06, (px, zc)), R(pw + .024, ph + .024, (px, zc))], .012, plane="XZ",
-             loc=(0, loc(.012), 0), col=GD, metal=1.0, **PL)
-        part(e, "gold", [R(pw + .012, ph + .012, (px, zc)), R(pw, ph, (px, zc))], .010, plane="XZ", loc=(0, loc(.010), 0),
-             col="#e2c98c", metal=1.0, **PL)
-        k.tx(part(e, "pad", [R(pw, ph, (px, zc))], .008, plane="XZ", loc=(0, loc(.008), 0), col=NV, fin="FABRIC"),
-             "fabric")
-        part(e, "button", [C(.015, (px + sx * pw * .24, z0 + ph * (i + .5) / 6)) for sx in (-1, 1) for i in range(6)],
-             .014, plane="XZ", loc=(0, loc(.014), 0), col="#d9dadd", metal=1.0, **PL)
-        hx = w - .075
-        part(e, "pull", [R(.028, .16, (hx, 1.06))], .03, plane="XZ", loc=(0, loc(.03), 0), col="#d6d2c6", **METAL)
-        part(e, "key", [R(.03, .12, (hx, .88))], .012, plane="XZ", loc=(0, loc(.012), 0), col="#5b4a45", **METAL)
+        part(e, "gold", [R(pw + .075, ph + .075, (px, zc)), R(pw + .045, ph + .045, (px, zc))], .010, plane="XZ", loc=(0, loc(.010), 0), col=GD, metal=1.0, **PL)
+        part(e, "gold", [R(pw + .045, ph + .045, (px, zc)), R(pw, ph, (px, zc))], .016, plane="XZ", loc=(0, loc(.016), 0), col="#c9bf94", metal=1.0, **PL)
+        o = part(e, "pad", [R(pw, ph, (px, zc))], .008, plane="XZ", loc=(0, loc(.008), 0), col="#1b1f2b", fin="FABRIC"); o.data.materials[0] = sk.mat("img", "aud_pad")
+        part(e, "button", [C(.0105, (px + sx * pw * .24, z0 + ph * (i + .5) / 6)) for sx in (-1, 1) for i in range(6)], .012, plane="XZ", loc=(0, loc(.012), 0), col="#d9dadd", metal=1.0, **PL)
+        hx, q = w - .065, d * .070
+        cyl(e, "pull", .015, .52, (hx, q, .82), "Z", col="#17171a", **PL)
+        for z in (.74, 1.34): cyl(e, "pull_cap", .0165, .08, (hx, q, z), "Z", col="#d6d5d0", **METAL)
+        for z in (.90, 1.26): cyl(e, "pull_pin", .008, .05, (hx, min(d * .021, q), z), "Y", col="#2a2a2d", **PL)
 
 
 def wood_leaf(e, w, h):
@@ -243,11 +246,34 @@ def wood_leaf(e, w, h):
         part(e, "knob", [C(.028, (w - .07, 1.0))], .05, plane="XZ", loc=(0, loc(.05), 0), col="#cfccc2", **METAL)
 
 
-def wood_door(a, x, face, d, z0, hall, room=None, sign_side=0, w=1.0):
+def oak_leaf(e, w, h, slip=None, lever=1):
+    """1층 복도 문짝(v01 348 사진): 테두리 살 + 다섯 칸 판, 좁은 창에 안내지, 막대 손잡이. 앞면(-Y)만 자세히"""
+    W1, W2, W3 = "#b28f6b", "#a98662", "#9a7955"
+    k.tx(box(e, "leaf", (w, .030, h - .01), (w / 2 + .002, .004, .006), col=W1, fin="WOOD"), "mwood")
+    s, y = .11, -.019; RL = ((.006, .13), (.452, .527), (.806, .87), (1.15, 1.215), (1.505, 1.57), (1.85, h - .004))
+    for x0, x1 in ((.002, s), (w - s, w + .002)): k.tx(box(e, "stile", (x1 - x0, .010, h - .01), ((x0 + x1) / 2, y + .005 - .001, .006), col=W2, fin="WOOD"), "mwood")
+    for z0, z1 in RL: k.tx(box(e, "rail", (w - 2 * s, .010, z1 - z0), (w / 2, y + .005 - .001, z0), col=W2, fin="WOOD"), "mwood")
+    for z0, z1 in RL:
+        for z in (z0 - .005, z1): box(e, "line", (w - 2 * s, .002, .005), (w / 2, y + .0085, z), col="#5e4630", **PL)
+    k.tx(part(e, "slot_rim", [R(.52, .155, (w / 2, 1.355)), R(.475, .11, (w / 2, 1.355))], .010, plane="XZ", loc=(0, y, 0), col=W3, fin="WOOD"), "mwood")
+    o = part(e, "slot", [R(.475, .11, (w / 2, 1.355))], .003, plane="XZ", loc=(0, -.013, 0), col="#e8ebea", **PL)
+    if slip: o.data.materials[0] = sk.mat("img", slip)
+    hx = w - .06 if lever > 0 else .06
+    part(e, "rose", [C(.026, (hx, .90))], .008, plane="XZ", loc=(0, y - .008, 0), col="#a7a49a", **METAL); box(e, "neck", (.016, .04, .016), (hx, y - .028, .892), col="#a7a49a", **METAL); box(e, "lever", (.115, .014, .017), (hx - lever * .05, y - .045, .892), col="#b4b1a6", **METAL)
+
+
+def wood_door(a, x, face, d, z0, hall, room=None, sign_side=0, w=1.0, oak=None):
     """복도 나무 문: 벽 두께만큼 깊은 틀 + 위 채광창 + 문짝. face = 복도 쪽 벽면 y, d = 복도 방향 부호(+1: 복도가 +y).
     room 이 있으면 여닫을 수 있는 문, 없으면 닫힌 문."""
     e = place(asm("WoodDoor", a), (x, face, z0), 0 if d < 0 else 180)
     top = hall - .04
+    if oak:                                                                # 1층 복도(영상에서 잰 문): 문짝이 .17 m 들어가 있다
+        F = "#9d7b54"
+        k.tx(k.plate(e, "frame", 0, 0, .21, y=.20, col=F, fin="WOOD", shapes=[R(w + .13, 2.55, (0, 1.255)), R(w + .02, 1.98, (0, .99)), R(w + .02, .42, (0, 2.24))]), "mwood")
+        k.tx(k.plate(e, "transom", w + .02, .42, .008, y=.16, z=2.24, col="#a9bdb4", **PL), "glass"); oak_leaf(place(asm("WoodLeaf", e), (-w / 2, .165, 0)), w, 1.975, *oak)
+        solid(x - w / 2, face + .10, z0, x + w / 2, face + .20, z0 + 2.1); sk.DOORS.append(dict(id=f"x{len(sk.DOORS)}_{round(x * 100)}_{round(z0)}", c=[x, face, z0], w=w, h=2.02, t=.05, along="x", leaves=[], locked=True))
+        if sign_side: sign(a, x + sign_side * .52, face, z0 + 2.0, d)
+        return
     k.tx(k.plate(e, "frame", 0, 0, .19, y=.17, col=WOOD_D, fin="WOOD",
                  shapes=[R(w + .13, top + .02, (0, top / 2 - .01)), R(w, 2.03, (0, 1.015)), R(w, top - 2.13, (0, (top + 2.05) / 2))]),
          "wood")
@@ -267,17 +293,20 @@ def door_ops(x, z0, hall, w=1.0):
     return (x - w / 2 - .03, x + w / 2 + .03, z0 - .02, z0 + hall - .06)
 
 
-def wood_window(a, x, face, d, z0, z1, w=1.55, base=0.0, glass="#24343a", clear=False):
+def wood_window(a, x, face, d, z0, z1, w=1.55, base=0.0, glass="#24343a", clear=False, tone=None):
     """복도 나무 격자 창: 깊은 틀 + 안쪽 2x2 미닫이"""
     e = place(asm("WoodWin", a), (x, face, base), 0 if d < 0 else 180)
-    zc, h = (z0 + z1) / 2, z1 - z0
-    k.tx(k.plate(e, "frame", 0, 0, .19, y=.17, col=WOOD_D, fin="WOOD",
-                 shapes=[R(w, h, (0, zc)), R(w - .11, h - .11, (0, zc))]), "wood")
-    iw, ih = w - .11, h - .11
-    cw, ch = (iw - .055 * 3) / 2, (ih - .055 * 2 - .075) / 2
-    holes = [R(cw, ch, (sx * (cw + .055) / 2, zc + sz * (ch + .075) / 2)) for sx in (-1, 1) for sz in (-1, 1)]
-    k.tx(k.plate(e, "sash", 0, 0, .04, y=.09, col=WOOD, fin="WOOD", shapes=[R(iw, ih, (0, zc))] + holes), "wood")
-    k.tx(k.plate(e, "pane", iw - .02, ih - .02, .008, y=.075, z=zc, col=glass, alpha=.35 if clear else None, **PL), "glass")
+    zc, h = (z0 + z1) / 2, z1 - z0; KD, C1, C2 = tone or ("wood", WOOD, WOOD_D)
+    k.tx(k.plate(e, "frame", 0, 0, .19, y=.17, col=C2, fin="WOOD",
+                 shapes=[R(w, h, (0, zc)), R(w - .11, h - .11, (0, zc))]), KD)
+    iw, ih, m, st = w - .11, h - .11, .058, .055; rh, sw = (ih - m) / 2, iw / 2 + .026          # 위아래 두 줄, 줄마다 미닫이 두 짝(오른쪽 짝이 앞)
+    k.tx(k.plate(e, "rail", iw, m, .135, y=.155, z=zc, col=C1, fin="WOOD"), KD)
+    for sz in (-1, 1):
+        z = zc + sz * (rh + m) / 2
+        for sx, y in ((-1, .118), (1, .080)):
+            cx = sx * (iw - sw) / 2
+            k.tx(k.plate(e, "sash", 0, 0, .034, y=y, col=C1, fin="WOOD", shapes=[R(sw, rh, (cx, z)), R(sw - 2 * st, rh - 2 * st, (cx, z))]), KD)
+            k.tx(k.plate(e, "pane", sw - 2 * st + .02, rh - 2 * st + .02, .006, y=y - .012, x=cx, z=z, col=glass, alpha=.35 if clear else None, **PL), "milk" if tone else "glass")
     solid(x - w / 2, face - d * .02, base + z0, x + w / 2, face - d * .12, base + z1)
 
 
@@ -313,10 +342,10 @@ def elevator(a, z0):
           "#b3aea2")
     for p, q in ((x0 + .05, m - .003), (m + .003, x1 - .05)):
         sheet(a, "ev_leaf", "x", y + .035, .03, p, q, z0 + .005, z0 + 2.03, (), "metal", "#a69f91")
-    sheet(a, "ev_ind", "x", y - .028, .01, m - .34, m + .34, z0 + 2.13, z0 + 2.27, (), "plain", "#1a1b1d")
-    sheet(a, "ev_num", "x", y - .031, .004, m - .02, m + .02, z0 + 2.17, z0 + 2.23, (), None, "#ff4038", emit=1.2, fin="PLASTIC")
-    sheet(a, "ev_note", "x", y + .031, .004, m - .13, m - .02, z0 + 1.25, z0 + 1.45, (), "paper", "#d9d26a")
-    sheet(a, "ev_note", "x", y + .031, .004, m + .02, m + .13, z0 + 1.25, z0 + 1.45, (), "paper", "#e2e4e6")
+    H = [(-.44, -.050), (-.43, -.012), (-.30, .012), (-.19, .022), (-.13, .060), (.13, .060), (.19, .022), (.30, .012), (.43, -.012), (.44, -.050), (.18, -.040), (0, -.052), (-.18, -.040)]     # v01 369·382: 가운데가 솟은 검은 표시기
+    H = [(m + u, z0 + 2.205 + v) for u, v in H]; part(a, "ev_ind", poly(H), .010, plane="XZ", loc=(0, y - .030, 0), col="#141416", **PL)
+    sheet(a, "ev_num", "x", y - .0335, .004, m - .012, m + .012, z0 + 2.20, z0 + 2.236, (), None, "#ff4038", emit=1.2, fin="PLASTIC")
+    pic(a, "ev_note", "x", y + .031, .004, m - .128, m - .008, z0 + 1.22, z0 + 1.46, "ev_l"); pic(a, "ev_note", "x", y + .031, .004, m + .008, m + .128, z0 + 1.22, z0 + 1.46, "ev_r")
     sheet(a, "ev_call", "x", y - .02, .02, -11.56, -11.45, z0 + .78, z0 + 1.02, (), "metal", "#aaa594")
     sheet(a, "ev_btn", "x", y - .024, .005, -11.525, -11.485, z0 + .92, z0 + .98, (), "plain", "#28324d")
     solid(x0, y - .02, z0, x1, y + .1, z0 + 2.4)
@@ -331,7 +360,7 @@ def lobby():
     ceiling(c, pts, H1)
     solid(-.2, -11.2, -.3, AUDW, YL + .2, 0); solid(-.2, -11.2, H1, AUDW, YL + .2, H1 + .2)
     for x in (1.95, 5.4, 8.82):
-        for y in (-8.4, -5.0, -1.5, 1.93, 5.37):
+        for y in (-8.52, -5.0, -1.5, 1.93, 5.37):
             if (y > 3 and x < 7.3) or (y < -5.4 and x < 7.3):
                 continue
             patch(s, x - .365, x + .365, y - .365, y + .365)
@@ -342,7 +371,7 @@ def lobby():
     sheet(p, "grey_door", "y", 0, .03, -4.14, -3.34, .02, 1.96, (), "paint", "#d8d3ca")
     sheet(p, "grey_door_in", "y", .03, .004, -4.09, -3.39, .07, 1.91, (), "paint", "#dedad1")
     cyl(p, "grey_knob", .022, .05, (.03, -4.04, .98), "X", col="#cfcac0", **METAL)
-    sheet(p, "grey_note", "y", .034, .002, -3.84, -3.64, 1.62, 1.72, (), "paper", "#ecebe6")
+    pic(p, "grey_note", "y", .034, .002, -3.84, -3.65, 1.62, 1.73, "st_eps")
     cyl(p, "speaker", .08, .05, (0, -3.72, 2.66), "X", col="#e8e6e0", **PL)
     # 층별 안내판 (검은 판 + 주황 제목 + 층 막대)
     sheet(p, "info", "y", 0, .02, .30, .92, .88, 1.80, (), "plain", "#17161a")
@@ -367,7 +396,7 @@ def lobby():
     wall(s, "x", (YL, YL + .2), (7.3, AUDW), (0, H1), slits, neg=SKY)
     for u0, u1, z0, z1 in slits:
         alu_window(p, "x", YL + .13, -1, u0, u1, z0, z1, 1, split=.5)
-    for rz, half in ((5, 40), (-85, 40), (115, 28)):
+    for rz, half in ((5, 40), (-85, 40), (115, 30)):
         q = root("Sofa", loc=(9.37, 6.08, 0), rz=rz); lp.sofa(q, half)
     lp.round_table(root("RoundTable", loc=(9.37, 6.08, 0)))
     solid(8.94, 5.65, 0, 9.80, 6.51, .46)
@@ -395,8 +424,9 @@ def lobby():
     solid(SKYW, -11.3, 2.2, AUDW, 8.9, 3.2)
     for i, y in enumerate(DY):
         e = root(f"PadFrame{i}")                              # 밝은 문틀
-        sheet(e, "casing", "y", SKYW - .03, AUDW - SKYW + .06, y - .98, y + .98, 0, 2.28, [(y - .90, y + .90, -.05, 2.2)],
-              "paint", "#d6cfc6")
+        sheet(e, "casing", "y", SKYW - .03, AUDW - SKYW + .06, y - .945, y + .945, 0, 2.245, [(y - .90, y + .90, -.05, 2.2)],
+              "paint", "#c9c4bb")
+        if i == 1: bx(e, "trunk", SKYW - .016, SKYW, y - .963, y - .945, .09, H1 - .02, "plain", "#dfe2e4")    # 문틀 옆 전선 몰드(v01 2, 38 사진)
         door("padded", "y", SKYW + .06, (y - .895, y + .895), 0, 2.19, 2, build=padded_leaf, name=f"aud{i}")
     # 명판(글자 없음), 텔레비전, 콘센트판, 안내문
     q = root("Plaque", loc=(SKYW - .004, -1.45, 2.42), rz=-90); lp.plaque(q)
@@ -410,127 +440,181 @@ def lobby():
             if x < 5 and y < -5:
                 continue
             led(c, x, y, H1, 40)
-    led(c, 9.4, 3.26, H1, 40); led(c, 9.4, 6.0, H1, 40); led(c, 9.45, -8.45, H1, 40)
-    for x, y in ((2.8, -1.5), (7.7, -1.85), (7.5, -6.5)):
+    led(c, 9.4, 3.26, H1, 40); led(c, 9.4, 6.0, H1, 40); led(c, 9.37, -8.32, H1, 40)
+    for x, y in ((2.8, -1.5), (7.7, -1.85), (7.75, -6.6)):
         ac(c, x, y, H1)
     for x, y in ((3.9, .1), (7.6, -3.4), (2.2, -3.7), (9.4, 2.1)):
         ring(c, x, y, H1)
-    for x, y in ((6.6, 2.3), (4.0, -2.6), (10.4, -2.7), (1.0, 1.9), (8.6, -7.1)):
+    for x, y in ((6.6, 2.3), (4.0, -2.6), (10.4, -2.7), (1.0, 1.9)):
         detector(c, x, y, H1)
     exit_sign(c, .55, -1.32, H1)
     probes(.3, 11, -5.4, 3, 0); probes(7.5, 11, 3.2, 7.9, 0); probes(7.5, 11, -10.8, -5.5, 0)
     office(s, c, p)
 
 
-def office(s, c, p):
-    """행정실 유리 칸막이와 안내대, 안쪽, 남동쪽 대기 자리"""
-    Y, WB = -5.65, "#8d7f76"
-    # 나무 띠와 위쪽 벽
-    bx(p, "fascia", 0, 7.3, Y - .1, Y, 1.98, 2.42, "wood", WB, sol=True)
-    bx(p, "over", 0, 4.57, Y - .09, Y - .01, 2.42, H1, "paint", "#c9c9c5", sol=True)
-    bx(p, "over_side", 4.49, 4.57, -11.0, Y - .09, 2.42, H1, "paint", "#c9c9c5")
-    # 유리 + 세로 나무 살
-    bx(p, "sill", 0, 3.45, Y - .09, Y - .01, 0, .08, "plain", "#cfc7ba")
-    bx(p, "frost", .02, 3.4, Y - .055, Y - .045, .08, 1.98, "frost", "#a9c4bd")
-    solid(0, Y - .1, 0, 3.45, Y, 2)
-    for i in range(8):
-        x = .03 + i * .48
-        bx(p, "post", x - .025, x + .025, Y - .1, Y + .01, .08, 1.98, "paint", "#d8cdbd")
-    for i in range(22):
-        z = .95 + i * .046
-        bx(p, "blind", .05, 3.35, Y - .046, Y - .0435, z, z + .017, "plain", "#c3d6d1")
-    sheet(p, "note", "x", Y - .044, .004, 2.45, 2.85, 1.02, 1.24, (), "paper", "#eeede9")
-    # 유리문(여닫힘)
-    bx(p, "jamb", 3.42, 3.5, Y - .1, Y, 0, 1.98, "metal", "#b7b4aa", sol=True)
-    bx(p, "jamb", 4.4, 4.62, Y - .1, Y, 0, 1.98, "paint", "#d9d6cd", sol=True)
+def marble(a, axis, c, d, u0, u1, z0, z1, ops=()):
+    """흰 돌무늬 벽판. c = 벽면, d = 실내 방향 부호"""
+    sheet(a, "marble", axis, c if d > 0 else c - .012, .012, u0, u1, z0, z1, ops, "mtile", "#dad9d1")
 
-    def frosted(e, w, h):
-        box(e, "pane", (w - .02, .012, h - .16), (w / 2, 0, .08), col="#9dbcb2", alpha=.55, **PL)
-        for z, hh in ((.005, .08), (h - .08, .08)):
-            box(e, "rail", (w, .035, hh), (w / 2, 0, z), col="#b7b4aa", **METAL)
-        for d in (-1, 1):
-            cyl(e, "pull", .013, .5, (w - .09, d * .05, .8), "Z", col="#d9d5c9", **METAL)
-            for z in (.86, 1.24):
-                cyl(e, "pin", .007, .05, (w - .09, min(0, d * .05), z), "Y", col="#d9d5c9", **METAL)
-    door("glass", "x", Y - .05, (3.5, 4.4), 0, 1.97, 1, hinge=1, build=frosted, name="office")
-    # 안내대: 검은 상판, 흰 대리석 기둥
-    bx(p, "counter", 4.62, 6.9, Y - .7, Y + .02, 0, .74, "paint", "#3a3a3e")
-    bx(p, "counter_top", 4.62, 6.9, Y - .75, Y + .06, .74, .78, "granite", "#26262a")
-    bx(p, "counter_hi", 4.62, 5.75, Y - .72, Y - .38, .78, 1.08, "granite", "#232327")
-    solid(4.62, Y - .75, 0, 6.9, Y + .06, 1.08)
-    bx(p, "marble", 6.9, 7.3, Y - .4, Y, 0, 1.98, "stone", "#dfe0de", sol=True)
-    k.tx(box(p, "chair_g", (.42, .06, .4), (6.4, Y - 1.05, .62), col="#8fb52e", **PL), "fabric")
-    # 앞의 바퀴 달린 책상 2개
-    for x in (5.35, 6.75):
-        q = root("RollDesk", loc=(x, -5.17, 0))
-        k.tx(box(q, "top", (1.36, .5, .03), (0, 0, .70), col="#c79b72", fin="WOOD"), "wood")
-        for sx in (-1, 1):
-            box(q, "leg", (.05, .05, .62), (sx * .58, 0, .08), col="#3b3d42", **PL)
-            box(q, "foot", (.05, .5, .04), (sx * .58, 0, .05), col="#3b3d42", **PL)
-            for sy in (-1, 1):
-                cyl(q, "wheel", .03, .025, (sx * .58 - .012, sy * .21, .03), "X", col="#1d1e20", **PL)
-        box(q, "beam", (1.12, .03, .1), (0, 0, .52), col="#3b3d42", **PL)
-        solid(x - .68, -5.42, 0, x + .68, -4.92, .73)
-    # 바깥 벽들
-    wall(s, "x", (-11.15, -11.0), (-.15, AUDW), (0, H1),
-         [(1.2, 3.0, .95, 2.35), (4.2, 6.6, .95, 2.35), (9.14, 9.68, 1.22, 2.7), (10.34, 10.88, 1.22, 2.7)],
-         pos=WHITE, skirt=(False, True))
-    alu_window(p, "x", -11.1, 1, 1.2, 3.0, .95, 2.35, 2, split=.45)
-    alu_window(p, "x", -11.1, 1, 4.2, 6.6, .95, 2.35, 3, split=.45)
-    for x in (9.41, 10.61):
-        alu_window(p, "x", -11.1, 1, x - .27, x + .27, 1.22, 2.7, 1, split=.5)
-    sheet(s, "skin", "x", -11.0 + SKIN, SKIN, 7.45, SKYW, 0, H1, [(9.14, 9.68, 1.22, 2.7), (10.34, 10.88, 1.22, 2.7)],
-          "paint", SKY)
-    wall(s, "y", (-.15, 0), (-11.1, -5.8), (0, H1), pos=WHITE)
-    # 행정실 동쪽 벽: 흰 대리석 + 반투명 유리문
-    wall(s, "y", (7.3, 7.45), (-11.1, Y - .4), (0, H1), [(-9.0, -8.1, 0, 2.0)], neg=WHITE, pos="#d9dbda", skirt=(True, False))
-    for y0, y1 in ((-8.1, Y - .4), (-11.0, -9.0)):
-        bx(p, "marble", 7.446, 7.462, y0, y1, 0, 1.98, "stone", "#dfe0de")
-    bx(p, "fascia", 7.445, 7.475, -11.0, Y - .02, 1.98, 2.42, "wood", WB)
-    bx(p, "frost", 7.36, 7.375, -8.98, -8.12, .04, 1.98, "frost", "#9dbcb2", sol=True)
-    cyl(p, "pull", .013, .5, (7.49, -8.22, .8), "Z", col="#d9d5c9", **METAL)
-    # 안쪽 가구: 흑백 안락의자, 낮은 탁자, 파란 칸막이, 책상
-    for x, y, rz in ((2.6, -8.2, 90), (2.6, -9.2, 90), (4.7, -8.2, -90), (4.7, -9.2, -90)):
-        q = root("Arm", loc=(x, y, 0), rz=rz)
-        box(q, "base", (.78, .72, .30), (0, 0, .08), col="#1c1c1f", fillet=.03, **PL)
-        box(q, "seat", (.5, .55, .12), (0, -.06, .36), col="#e9e8e4", fillet=.03, **PL)
-        box(q, "back", (.78, .18, .78), (0, .3, .08), col="#1c1c1f", fillet=.03, **PL)
-        box(q, "cush", (.5, .1, .38), (0, .18, .46), col="#e9e8e4", fillet=.03, **PL)
-        for sx in (-1, 1):
-            box(q, "arm", (.13, .72, .5), (sx * .33, 0, .08), col="#1c1c1f", fillet=.03, **PL)
-        solid(x - .4, y - .4, 0, x + .4, y + .4, .85)
-    bx(p, "low_table", 3.2, 4.1, -9.4, -8.0, .38, .42, "granite", "#2a2a2e"); bx(p, "low_leg", 3.3, 4.0, -9.3, -8.1, 0, .38, "plain", "#26262a")
-    solid(3.2, -9.4, 0, 4.1, -8.0, .42)
-    bx(p, "part_w", 2.3, 5.4, -10.12, -10.05, 0, 1.15, "fabric", "#d9dee4", sol=True)
-    bx(p, "part_b", 2.3, 5.4, -10.12, -10.05, 1.15, 1.62, "fabric", "#2c61b8")
-    bx(p, "cabinet", .05, .5, -10.8, -8.4, 0, 1.75, "paint", "#b9bcbd", sol=True)
-    bx(p, "o_desk", .8, 2.2, -7.3, -6.6, .7, .73, "wood", "#c9b698"); bx(p, "o_desk_b", .85, 2.15, -7.25, -7.2, 0, .7, "paint", "#c3c5c6")
-    solid(.8, -7.3, 0, 2.2, -6.6, .73)
-    bx(p, "o_mon", 1.2, 1.75, -7.05, -7.02, .85, 1.18, "plain", "#17181b"); bx(p, "o_monft", 1.42, 1.53, -7.08, -6.98, .73, .86, "plain", "#17181b")
-    for x in (4.65, 5.4, 6.2):
-        cyl(c, "spot", .035, .11, (x + .2, -6.35, H1 - .2), "Z", col="#1b1c1e", **PL)
-        cyl(c, "spot_l", .028, .003, (x + .2, -6.35, H1 - .203), "Z", col="#fff1d0", emit=2.0, **PL)
-    bx(c, "track", 4.7, 6.8, -6.37, -6.33, H1 - .03, H1, "plain", "#1b1c1e")
-    led(c, 3.6, -8.7, H1, 30); led(c, 5.7, -7.2, H1, 26)
-    probes(.3, 7, -10.8, -6.6, 0)
-    # 남동쪽 대기 자리: 세로 살 칸막이 + 붙박이 검은 소파
-    for x0, x1 in ((7.46, 8.5), (10.1, SKYW)):
-        bx(p, "pt_low", x0, x1, -7.89, -7.81, 0, 1.0, "paint", "#d9cdbb")
-        n = max(3, int((x1 - x0) / .125))
-        for i in range(n):
-            x = x0 + (i + .5) * (x1 - x0) / n
-            bx(p, "pt_slat", x - .03, x + .03, -7.875, -7.825, 1.0, 2.0, "paint", "#ddd2c1")
-        bx(p, "pt_beam", x0, x1, -7.91, -7.79, 2.0, 2.35, "wood", WB)
-        solid(x0, -7.92, 0, x1, -7.78, 2.35)
-    for x in (8.5, 10.1):
-        cyl(p, "pt_pole", .035, H1, (x, -7.85, 0), "Z", col="#d9d2c4", **PL)
-    for x0, x1, y0, y1 in ((7.48, 8.05, -10.95, -8.6), (10.65, 11.22, -10.95, -8.6), (8.05, 10.65, -10.95, -10.4)):
-        bx(p, "bs_plinth", x0, x1, y0, y1, 0, .16, "paint", "#d3c6b2")
-        bx(p, "bs_seat", x0, x1, y0, y1, .16, .43, "leather", "#1d1d20")
-        solid(x0, y0, 0, x1, y1, .8)
-    bx(p, "bs_back", 7.48, 7.62, -10.95, -8.6, .43, .82, "leather", "#1a1a1d")
-    bx(p, "bs_back", 11.08, 11.22, -10.95, -8.6, .43, .82, "leather", "#1a1a1d")
-    bx(p, "bs_back", 7.48, 11.22, -10.98, -10.82, .43, .82, "leather", "#1a1a1d")
+
+def mesh_chair(p, x, y, rz):
+    """검은 그물 등받이 사무 의자(머리받이, 팔걸이, 다섯 발)"""
+    q = root("MeshChair", loc=(x, y, 0), rz=rz); K = "#1b1c1f"
+    box(q, "seat", (.48, .46, .07), (0, 0, .43), col=K, fillet=.02, fin="FABRIC")
+    k.tx(box(q, "back", (.46, .035, .52), (0, .24, .54), col="#26282b", fin="FABRIC"), "fabric")
+    for sx in (-1, 1):
+        box(q, "rim", (.035, .05, .54), (sx * .225, .245, .53), col=K, **PL)
+        box(q, "arm", (.06, .26, .03), (sx * .29, 0, .66), col=K, **PL); box(q, "arm_p", (.03, .05, .22), (sx * .29, .06, .45), col=K, **PL)
+    box(q, "head", (.27, .06, .13), (0, .25, 1.12), col=K, fillet=.02, **PL); box(q, "head_p", (.05, .03, .1), (0, .26, 1.04), col=K, **PL)
+    cyl(q, "post", .03, .34, (0, 0, .09), "Z", col="#2a2b2e", **PL)
+    for i in range(5):
+        a = math.radians(72 * i + 18); tube(q, "foot", (0, 0, .09), (.29 * math.cos(a), .29 * math.sin(a), .06), .018, col=K, **PL); cyl(q, "caster", .027, .03, (.29 * math.cos(a) - .015, .29 * math.sin(a), .027), "X", col="#101113", **PL)
+    solid(x - .27, y - .27, 0, x + .27, y + .27, .95)
+
+
+def shell_chair(p, x, y, rz, col, zs=.45, pad=None):
+    """플라스틱 껍데기 의자(철봉 다리)"""
+    q = root("ShellChair", loc=(x, y, 0), rz=rz)
+    box(q, "seat", (.43, .41, .028), (0, -.01, zs), col=pad or col, fillet=.012, **PL)
+    # 등받이: 앉는 자리 뒤에서 휘어 올라가고 양옆이 앞으로 감기는 얇은 껍데기(v01 210 사진)
+    import bpy; N, V, F = 10, [], []; PR = [(.150, -.012, .30), (.195, .004, .37), (.222, .040, .42), (.238, .110, .45), (.252, .200, .46), (.264, .290, .45), (.272, .335, .42), (.275, .352, .36)]
+    for o in (0, .009):
+        for yy, zz, w in PR:
+            for i in range(N + 1): u = i / N * 2 - 1; V.append((u * w / 2, yy + o - .055 * u * u, zs + zz + .018 * u * u * (zz < .05)))
+    n, B = N + 1, len(PR) * (N + 1); C_ = len(PR) - 1
+    for j in range(C_):
+        for i in range(N): a, b = j * n + i, (j + 1) * n + i; F += [(a, a + 1, b + 1, b), (B + a, B + b, B + b + 1, B + a + 1)]
+        a, b = j * n, (j + 1) * n; F += [(a, b, B + b, B + a), (a + N, B + a + N, B + b + N, b + N)]
+    for i in range(N): F += [(i, B + i, B + i + 1, i + 1), (C_ * n + i, C_ * n + i + 1, B + C_ * n + i + 1, B + C_ * n + i)]
+    m = bpy.data.meshes.new("back"); m.from_pydata(V, [], F); m.materials.append(sk.mat("plain", col)); o = bpy.data.objects.new("back", m); bpy.context.collection.objects.link(o); o.parent = q
+    for sx in (-1, 1):
+        for sy in (-1, 1): tube(q, "leg", (sx * .17, sy * .15, zs), (sx * .23, sy * .21, .01), .009, col="#6f7377", **METAL)
+        tube(q, "sled", (sx * .23, -.21, .01), (sx * .23, .21, .01), .009, col="#6f7377", **METAL)
+    solid(x - .23, y - .23, 0, x + .23, y + .23, .8)
+
+
+def roll_desk(x, y, rz=0, w=1.36, d=.5, h=.70, skirt=False):
+    q = root("RollDesk", loc=(x, y, 0), rz=rz)
+    k.tx(box(q, "top", (w, d, .03), (0, 0, h), col="#c79b72", fin="WOOD"), "mwood")
+    s = w / 2 - .1
+    for sx in (-1, 1):
+        box(q, "leg", (.05, .05, h - .08), (sx * s, 0, .08), col="#3b3d42", **PL); box(q, "foot", (.05, d, .04), (sx * s, 0, .05), col="#3b3d42", **PL)
+        for sy in (-1, 1): cyl(q, "wheel", .03, .025, (sx * s - .012, sy * (d / 2 - .04), .03), "X", col="#1d1e20", **PL)
+    box(q, "beam", (2 * s - .04, .03, .1), (0, 0, h - .18), col="#3b3d42", **PL)
+    if skirt: k.tx(box(q, "skirt", (2 * s - .06, .018, .34), (0, .12, h - .36), col="#b98a62", fin="WOOD"), "mwood")
+    dx, dy = (w / 2, d / 2) if rz % 180 == 0 else (d / 2, w / 2); solid(x - dx, y - dy, 0, x + dx, y + dy, h + .03)
+
+
+def armchair(x, y, rz):
+    q = root("Arm", loc=(x, y, 0), rz=rz); K = "#1d1b1b"                 # 검은 가죽 안락의자 + 흰 덮개. 등이 +Y
+    k.tx(box(q, "base", (.76, .74, .30), (0, 0, .06), col=K, fillet=.02, **PL), "leather"); k.tx(box(q, "back", (.62, .16, .60), (0, .30, .30), col=K, fillet=.05, **PL), "leather")
+    k.tx(box(q, "seat", (.48, .60, .09), (0, -.08, .36), col="#e2ddd3", fillet=.03, **PL), "fabric"); k.tx(box(q, "cover", (.50, .05, .50), (0, .20, .44), col="#e6e1d8", fillet=.02, **PL), "fabric"); k.tx(box(q, "cover_t", (.50, .20, .03), (0, .29, .905), col="#e6e1d8", fillet=.01, **PL), "fabric")
+    for sx in (-1, 1): k.tx(box(q, "arm", (.13, .74, .34), (sx * .315, 0, .26), col=K, fillet=.04, **PL), "leather"); k.tx(box(q, "arm_w", (.09, .46, .02), (sx * .315, -.08, .60), col="#4a3228", fin="WOOD"), "mwood")
+    solid(x - .4, y - .4, 0, x + .4, y + .4, .9)
+
+
+def frosted(e, w, h):
+    """아래가 뿌연 유리문: 금속 테, 위는 맑은 유리"""
+    M = dict(col="#b7b4aa", **METAL)
+    k.tx(box(e, "frost", (w - .05, .010, 1.22), (w / 2, 0, .08), col="#b9d0c6", **PL), "frost")
+    box(e, "pane", (w - .05, .010, h - 1.38), (w / 2, 0, 1.30), col="#dfeae6", alpha=.16, **PL)
+    for z, hh in ((.005, .08), (h - .08, .08)): box(e, "rail", (w, .035, hh), (w / 2, 0, z), **M)
+    for sx in (.0125, w - .0125): box(e, "stile", (.025, .03, h - .16), (sx, 0, .08), **M)
+    for d in (-1, 1):
+        cyl(e, "pull", .013, .62, (w - .11, d * .05, .72), "Z", col="#d9d5c9", **METAL)
+        for z in (.80, 1.26): cyl(e, "pin", .007, .05, (w - .11, min(0, d * .05), z), "Y", col="#d9d5c9", **METAL)
+
+
+def office(s, c, p):
+    """로비 남쪽(v01 186~254 사진에서 잰 값): 서쪽 방(유리 칸막이), 안내대 방, 남동쪽 붙박이 의자 자리"""
+    Y, WB, TOP, BZ = -5.65, "#867a71", 2.38, 2.18
+    YW, YB, XA_, XB_, XP, XQ = -10.35, -10.20, 4.62, 4.73, 7.30, 7.46          # 창벽, 의자 자리 뒷벽, 두 방 사이 벽, 안내대 방 동쪽 벽
+    SK = "#c8a488"
+    # 나무 띠와 위쪽 벽(서쪽 방 위만 천장까지 막혀 있다)
+    bx(p, "fascia", 0, XQ, Y - .1, Y, 2.0, TOP, "mwood", WB, sol=True)
+    bx(p, "over", 0, XB_, Y - .09, Y - .01, TOP, H1, "paint", SKY, sol=True)
+    marble(s, "x", Y - .1, -1, .012, XA_ - .012, 2.0, 2.40); bx(s, "band", .006, XA_ - .012, Y - .112, Y - .09, 2.40, H1, "mwood", WB)
+    # 유리 칸막이 + 세로 살 + 안쪽 나뭇결 롤 가리개
+    bx(p, "sill", 0, 3.45, Y - .09, Y - .01, 0, .08, "plain", "#cfc7ba"); bx(p, "frost", .02, 3.4, Y - .055, Y - .045, .08, 1.0, "frost", "#b9cbc2"); solid(0, Y - .1, 0, 3.45, Y, 2)
+    bx(p, "pane", .02, 3.4, Y - .055, Y - .049, 1.0, 2.0, col="#dfeae6", alpha=.18, **PL)
+    for i in range(8): x = .03 + i * .48; bx(p, "post", x - .025, x + .025, Y - .1, Y + .01, .08, 2.0, "paint", "#d8cdbd")
+    for x0, x1 in ((.06, 2.09), (2.12, 3.42)):
+        bx(p, "blind", x0, x1, Y - .150, Y - .144, .28, 2.05, "mwood", "#b9b3b0"); cyl(p, "blind_r", .028, x1 - x0, (x0, Y - .147, 2.06), "X", col="#8f8b88", **PL); bx(p, "blind_b", x0, x1, Y - .155, Y - .139, .265, .285, "plain", "#a5a09d")
+        for i in range(17): z = .36 + i * .10; bx(p, "slat", x0, x1, Y - .1432, Y - .1425, z, z + .006, "plain", "#8c8683"); bx(p, "slat", x0, x1, Y - .1515, Y - .1508, z, z + .006, "plain", "#8c8683")
+    q = root("StandSign", loc=(3.28, -5.36, 0), rz=176)                  # 유리문 옆에 세워 둔 하늘색 안내판(v01 180·291)
+    cyl(q, "base", .15, .012, (0, 0, 0), "Z", col="#c9ccce", fillet=.005, **METAL); cyl(q, "pole", .010, 1.24, (0, 0, .012), "Z", col="#d5d8da", **METAL); cyl(q, "collar", .015, .05, (0, 0, .72), "Z", col="#8f9396", **METAL)
+    k.plate(q, "board", .34, .235, .010, z=1.30, y=-.010, col="#9fc0d6", **PL); pic(q, "face", "x", -.0215, .0015, -.165, .165, 1.187, 1.413, "l_stand"); solid(3.22, -5.42, 0, 3.34, -5.30, 1.42)
+    # 유리문(여닫힘)
+    bx(p, "jamb", 3.42, 3.5, Y - .1, Y, 0, 2.0, "metal", "#b7b4aa", sol=True); bx(p, "jamb", 4.4, 4.46, Y - .1, Y, 0, 2.0, "metal", "#b7b4aa", sol=True); bx(p, "pillar", 4.46, XB_, Y - .1, Y, 0, 2.0, "mtile", "#dad9d1", sol=True)
+    bx(p, "jamb_t", 3.42, 4.46, Y - .104, Y + .004, 1.95, 2.02, "metal", "#a9a59b"); bx(p, "jamb_c", 3.5, 4.4, Y - .088, Y - .012, 1.855, 1.95, "metal", "#b7b4aa"); bx(p, "jamb_g", 3.5, 4.4, Y - .092, Y - .008, 1.944, 1.952, "plain", "#2b2a28")      # 유리문 위 금속 틀과 상자(v01 251 사진)
+    door("glass", "x", Y - .05, (3.5, 4.4), 0, 1.85, 1, hinge=1, build=frosted, name="office")
+    # 두 방 사이 벽(천장까지), 안내대 방 동쪽 벽(위가 트임), 바깥 벽
+    wall(s, "y", (XA_, XB_), (-10.6, Y - .1), (0, H1), skirt=(False, False)); marble(s, "y", XA_, -1, YW, Y - .1, 0, 2.42); bx(s, "band", XA_ - .012, XA_, YW, Y - .1, 2.42, H1, "mwood", WB); marble(s, "y", XB_, 1, YW, Y - .1, 0, H1)
+    D0, D1 = -7.75, -6.87                                                    # 안내대 방 옆 유리문
+    wall(s, "y", (XP, XQ), (-10.6, Y), (0, TOP), [(D0, D1, -.02, 2.0)], skirt=(False, False)); marble(s, "y", XP, -1, YW, Y, 0, TOP, [(D0, D1, -.02, 2.0)]); marble(s, "y", XQ, 1, -10.4, Y, 0, BZ, [(D0, D1, -.02, 2.0)])
+    bx(s, "band", XQ, XQ + .012, -10.4, Y, BZ, TOP, "mwood", WB); bx(s, "cap", XP - .012, XQ + .012, -10.4, Y, TOP - .004, TOP, "plain", "#5d544e"); marble(s, "x", Y, 1, XP - .012, XQ + .012, 0, 2.0)
+    sheet(p, "d_frame", "y", XP - .02, XQ - XP + .04, D0, D1, 0, 2.0, [(D0 + .04, D1 - .04, -.05, 1.93)], "metal", "#bcb9b0"); door("glass", "y", (XP + XQ) / 2, (D0 + .04, D1 - .04), 0, 1.92, 1, hinge=0, build=frosted, name="desk_side")
+    wall(s, "y", (-.15, 0), (-10.6, -5.8), (0, H1)); marble(s, "y", 0, 1, YW, Y - .1, 0, 2.45); sheet(s, "blue", "y", 0, .006, YW, Y - .1, 2.45, H1, (), "paint", SKY); bx(s, "over_b", XB_, XP, YW - .05, YW, 2.76, H1, "paint", SKY)
+    # 남쪽 전면 창: 아래 뿌연 유리, 가운데 여닫이, 위 고정창
+    for a0, a1, n in ((0.0, XA_, 5), (XB_, XP, 3)):
+        us = [a0 + .04 + (a1 - a0 - .08) * i / n for i in range(n + 1)]; holes = []
+        for u, v in zip(us, us[1:]):
+            for z0, z1 in ((.10, 1.13), (1.25, 1.65), (1.77, 2.70)): holes.append((u + .035, v - .035, z0, z1))
+            sheet(p, "sash", "x", YW - .01, .035, u + .035, v - .035, 1.24, 1.66, [(u + .085, v - .085, 1.29, 1.61)], "plain", "#c3cacc"); bx(p, "latch", (u + v) / 2 - .05, (u + v) / 2 + .05, YW + .022, YW + .04, 1.262, 1.282, "plain", "#6d7274")
+        sheet(p, "alu", "x", YW - .09, .09, a0, a1, 0, 2.76, holes, None, "#b9c1c3", **PL); sheet(p, "glass", "x", YW - .055, .008, a0, a1, 1.2, 2.74, (), "glass", "#4a3f3c"); sheet(p, "frost", "x", YW - .055, .010, a0, a1, .05, 1.2, (), "frost", "#d3c4c0")
+        bx(p, "win_top", a0, a1, YW - .05, YW + .30, 2.78, H1, "plain", "#3d6a74")
+    wall(s, "x", (-10.75, YW - .09), (-.15, XQ), (0, H1), skirt=(False, False))
+    for args in (("y", .012, -10.33, Y - .1), ("y", XA_ - .024, -10.33, Y - .1)): sheet(s, "skirt_w", args[0], args[1], .012, args[2], args[3], 0, .08, (), "mwood", SK)
+    for x, d in ((XB_ + .012, 1), (XP - .024, 1)): sheet(s, "skirt_w", "y", x, .012, -10.33, Y - .78, 0, .08, [(D0, D1, -.05, .2)] if x > 6 else (), "mwood", SK)
+    # 서쪽 방: 붉은 탁자, 의자, 바퀴 책상
+    bx(p, "conf", 1.47, 2.78, -8.70, -6.98, .68, .72, "mwood", "#6d2a22"); bx(p, "conf_b", 1.50, 1.54, -8.62, -7.06, 0, .68, "mwood", "#54211c"); bx(p, "conf_b", 2.71, 2.75, -8.62, -7.06, 0, .68, "mwood", "#54211c"); bx(p, "conf_m", 1.54, 2.71, -7.86, -7.82, .1, .68, "mwood", "#54211c"); solid(1.47, -8.7, 0, 2.78, -6.98, .72)
+    for x, y, rz in ((1.18, -7.25, 82), (1.16, -8.02, 95), (1.02, -8.85, 100), (3.02, -7.42, -80)): mesh_chair(p, x, y, rz)
+    roll_desk(2.68, -6.24, 180, .95, .45, .70, True); roll_desk(4.36, -9.3, 90, 1.15, .45, .70); bx(p, "desk_box", 4.24, 4.58, -9.86, -9.52, .73, 1.0, "mwood", "#8f7b6d", sol=True)
+    for y in (-7.72, -8.28): shell_chair(p, 4.26, y, 90 + (y < -8) * 4, "#22272f", pad="#20304a")
+    shell_chair(p, .62, -6.35, 60, "#5fa3cf")
+    q = root("FloorPlate"); sheet(q, "plate", "y", .012, .008, -6.66, -6.36, .24, .84, (), "metal", "#938a78"); sheet(q, "plate_in", "y", .020, .004, -6.62, -6.40, .29, .79, (), "metal", "#857c6b")
+    sheet(p, "outlet", "y", XA_ - .020, .008, -7.74, -7.64, .47, .61, (), "plain", "#eceae4"); sheet(p, "switch_o", "y", XA_ - .020, .008, -5.90, -5.83, 1.15, 1.27, (), "plain", "#eceae4")
+    # 안내대: 검은 상판 + 서쪽 높은 상자
+    bx(p, "counter", XB_ + .012, 7.1, Y - .7, Y + .02, 0, .74, "paint", "#3a3a3e"); bx(p, "counter_top", XB_ + .012, 7.1, Y - .78, Y + .06, .74, .78, "granite", "#26262a"); bx(p, "counter_hi", XB_ + .012, 5.98, Y - .45, Y - .10, .78, 1.10, "granite", "#232327"); solid(XB_, Y - .78, 0, 7.1, Y + .06, 1.08)
+    [bx(p, "papers", 4.80 + .004 * (i % 2), 5.08 + .004 * (i % 2), Y - .40, Y - .16, 1.10 + .042 * i, 1.139 + .042 * i, "paper", "#b9bec4" if i % 2 else "#a4abb4") for i in range(9)]
+    for x in (5.35, 6.75): roll_desk(x, -5.17)
+    # 안내대 안쪽: 안락의자 넷, 낮은 탁자, 파란 칸막이, 사무 의자, 연두 의자
+    for y in (-8.72, -9.46): armchair(6.86, y, -90)
+    for y in (-8.52, -9.30): armchair(5.12, y, 90)
+    bx(p, "low_table", 5.70, 6.32, -9.42, -8.22, .39, .42, "mwood", "#5a3a30"); bx(p, "low_leg", 5.82, 6.20, -9.28, -8.36, 0, .39, "mwood", "#3d2620"); solid(5.7, -9.42, 0, 6.32, -8.22, .42)
+    bx(p, "part_lo", 5.04, 7.26, -9.93, -9.89, .10, 1.19, "paint", "#b8b4ac", sol=True); bx(p, "part_hi", 5.04, 7.26, -9.93, -9.89, 1.19, 1.78, "fabric", "#176e97", sol=True)
+    for z, h_ in ((.76, .06), (.40, .012), (1.18, .02), (1.77, .02)): bx(p, "part_l", 5.04, 7.26, -9.935, -9.885, z, z + h_, "plain", "#d3d0c9")
+    bx(p, "part_v", 6.14, 6.16, -9.934, -9.886, .10, 1.77, "plain", "#8f8c86"); [bx(p, "part_f", x - .02, x + .02, -10.03, -9.79, 0, .10, "plain", "#9b9892") for x in (5.1, 6.15, 7.2)]
+    mesh_chair(p, 5.02, -7.68, 90); mesh_chair(p, 5.62, -6.98, 185); shell_chair(p, 6.78, -6.82, 180, "#7fae2f", .46)
+    # 천장: 두 줄 궤도 조명, 매입 등, 냉난방기
+    for y in (-7.18, -9.06):
+        for x0, x1 in ((.6, XA_ - .02), (5.0, XP - .05)):
+            bx(c, "track", x0, x1, y - .018, y + .018, H1 - .03, H1, "plain", "#1b1c1e")
+            for i in range(4 if x0 < 1 else 2): x = x0 + .25 + i * .96; cyl(c, "spot_n", .008, .09, (x, y, H1 - .12), "Z", col="#1b1c1e", **PL); cyl(c, "spot", .042, .13, (x, y, H1 - .25), "Z", col="#1b1c1e", **PL); cyl(c, "spot_l", .034, .003, (x, y, H1 - .2525), "Z", col="#dcd6c8", **PL)
+    led(c, 1.47, -6.42, H1, 44); led(c, 1.47, -8.08, H1, 44); led(c, 5.38, -6.14, H1, 34); led(c, 5.95, -8.6, H1, 34); ac(c, 3.02, -6.45, H1); ring(c, 4.93, -6.66, H1); detector(c, 3.98, -7.75, H1)
+    probes(.4, 4.5, -10, -6.1, 0); probes(5, 7.2, -9.6, -6.6, 0)
+    # 남동쪽 붙박이 의자 자리: 세로 살 칸막이, 돌무늬 벽 + 회갈색 띠 + 하늘색, 좁은 창 둘, 붉은 나무 탁자
+    for x0, x1, n in ((XQ, 8.53, 6), (10.05, SKYW, 7)):
+        bx(p, "pt_low", x0, x1, -7.89, -7.81, 0, .97, "paint", "#d3c5b4")
+        for i in range(n): x = x0 + (i + .5) * (x1 - x0) / n; bx(p, "pt_slat", x - .035, x + .035, -7.885, -7.815, .97, BZ, "paint", "#ddd2c1")
+        bx(p, "pt_beam", x0, x1, -7.91, -7.79, BZ, TOP, "mwood", WB); solid(x0, -7.92, 0, x1, -7.78, TOP)
+    for x in (8.56, 10.02): bx(p, "pt_pole", x - .03, x + .03, -7.90, -7.80, 0, H1, "paint", "#d9cfc0", sol=True)
+    W2 = [(9.03, 9.57, 1.18, 2.72), (10.43, 10.97, 1.18, 2.72)]
+    wall(s, "x", (-10.75, YB), (XQ - .02, AUDW), (0, H1), W2, skirt=(False, False)); marble(s, "x", YB, 1, XQ, SKYW, 0, BZ, W2); sheet(s, "band", "x", YB, .013, XQ, SKYW, BZ, TOP, W2, "mwood", WB); sheet(s, "blue", "x", YB, .006, XQ, SKYW, TOP, H1, W2, "paint", SKY); sheet(s, "toptrim", "x", YB, .014, XQ, SKYW, H1 - .022, H1, (), "plain", "#35373a")
+    for u0, u1, z0, z1 in W2:
+        alu_window(p, "x", -10.45, 1, u0, u1, z0, z1, 1, split=.52, sill=False)
+        for q0, q1, r0, r1 in ((u0 - .001, u0 + .008, z0, z1), (u1 - .008, u1 + .001, z0, z1), (u0, u1, z0 - .001, z0 + .012), (u0, u1, z1 - .010, z1 + .001)): bx(p, "reveal", q0, q1, -10.43, YB + .013, r0, r1, "paint", "#e4e6e2")
+    marble(s, "y", SKYW - SKIN, -1, YB, -7.92, 0, BZ); bx(s, "band", SKYW - .017, SKYW - SKIN, YB, -7.92, BZ, TOP, "mwood", WB)
+    q0, q1 = -9.82, 8.0                                                     # 남서쪽 모서리 기둥
+    bx(s, "col", XQ, q1 - .012, YB, q0 - .012, 0, H1, "paint", SKY, sol=True); marble(s, "x", q0 - .012, 1, XQ, q1 - .012, 0, BZ); marble(s, "y", q1 - .012, 1, YB, q0, 0, BZ); bx(s, "band", XQ, q1 - .012, q0 - .012, q0 + .001, BZ, TOP, "mwood", WB); bx(s, "band", q1 - .012, q1 + .001, YB, q0 + .001, BZ, TOP, "mwood", WB)
+    WD, LE = "#cdb79c", "#1b1b1e"
+    for x0, x1, y0, y1 in ((XQ + .01, 7.86, YB + .01, -7.92), (10.78, SKYW - .02, YB + .01, -7.92), (7.86, 10.78, YB + .01, -9.80)): bx(p, "bs_plinth", x0, x1, y0, y1, 0, .37, "mwood", WD)
+    for x0, x1, y0, y1 in ((XQ + .01, 7.93, YB + .01, -7.92), (10.66, SKYW - .02, YB + .01, -7.92), (7.93, 10.66, YB + .01, -9.72)): bx(p, "bs_seat", x0, x1, y0, y1, .37, .45, "leather", LE); solid(x0, y0, 0, x1, y1, .8)
+    bx(p, "bs_back", XQ + .012, 7.56, q0, -7.92, .45, .95, "leather", LE); bx(p, "bs_back", 11.12, SKYW - .018, YB + .012, -7.92, .45, .95, "leather", LE); bx(p, "bs_back", q1, SKYW - .02, YB + .014, -10.09, .45, .95, "leather", LE); bx(p, "bs_back", XQ + .012, q1 + .09, q0, q0 + .1, .45, .95, "leather", LE); bx(p, "bs_back", q1, q1 + .09, YB + .014, q0 + .1, .45, .95, "leather", LE)
+    for i in range(2): bx(p, "wt_top", 9.83 + i * .305, 10.13 + i * .305, -9.48, -8.36, .39, .425, "mwood", "#7d3a2a")
+    bx(p, "wt_base", 9.95, 10.32, -9.36, -8.48, 0, .39, "mwood", "#4a231b"); solid(9.83, -9.48, 0, 10.44, -8.36, .425)
+    [bx(c, "hatch", a, b, d, e, H1 - .008, H1, "plain", "#c4c9cb") for a, b, d, e in ((8.77, 9.35, -9.02, -9.0), (8.77, 9.35, -9.57, -9.55), (8.77, 8.79, -9.57, -9.0), (9.33, 9.35, -9.57, -9.0))]; ring(c, 9.8, -8.85, H1)
+    probes(8, 10.6, -9.6, -8, 0)
 
 
 # ---------------------------------------------------------------- 1층 복도
@@ -543,41 +627,44 @@ def corridor1():
     solid(X0 - .2, YS - .2, -.3, 0, .2, 0); solid(X0 - .2, 0, -.3, XB, YE, 0); solid(XB, 0, -.3, XC, YE, 0)
     for x in (-.94, -5.96, -11.01, -14.08):
         patch(s, x - .18, x + .18, YS, 0 if x > XC else YE)
-    N = {"doors": (-1.05, -7.62), "wins": (-3.22, -5.6)}
-    ops = [door_ops(x, 0, 2.62) for x in N["doors"]] + [(x - .74, x + .74, 1.12, 2.5) for x in N["wins"]]
-    wall(s, "x", (0, .15), (XC, -.15), (0, H1), ops, neg=SW)
+    N = {"doors": (-1.075, -7.585), "wins": (-3.15, -5.52)}
+    ops = [(x - .475, x + .475, -.02, 2.52) for x in N["doors"]] + [(x - .69, x + .69, 1.13, 2.51) for x in N["wins"]]
+    wall(s, "x", (0, .20), (XC, -.15), (0, H1), ops, neg=SW)
     wall(s, "x", (0, .15), (-.15, 0), (0, H1), (), neg=SW, col=False)
     for x in N["doors"]:
-        wood_door(p, x, 0, -1, 0, 2.62, sign_side=-1 if x < -3 else 0)
+        wood_door(p, x, 0, -1, 0, 2.62, sign_side=-1 if x < -3 else 0, w=.84, oak=("doorslip", 1) if x < -3 else (None, -1))
     for x in N["wins"]:
-        wood_window(p, x, 0, -1, 1.12, 2.5, w=1.48, glass="#5d8f8c")
-    sheet(p, "poster", "x", -.012, .012, -6.95, -6.45, 1.2, 1.55, (), "plain", "#3fae4e")
-    sheet(p, "poster", "x", -.014, .003, -6.91, -6.49, 1.24, 1.51, (), "paper", "#dfe9ea")
-    sheet(p, "poster", "x", -.012, .012, -4.68, -4.2, 1.2, 1.5, (), "plain", "#3fae4e")
-    sheet(p, "poster", "x", -.014, .003, -4.64, -4.24, 1.24, 1.46, (), "paper", "#dfe9ea")
-    sheet(p, "plate", "x", -.008, .008, -4.55, -4.35, .28, .48, (), "metal", "#aaa79f")
+        wood_window(p, x, 0, -1, 1.12, 2.52, w=1.40, glass="#7b9b98", tone=("mwood", "#a88760", "#9d7b54"))
+    o = sheet(p, "poster", "x", -.018, .018, -6.87, -6.49, 1.20, 1.465, (), "plain", "#3fae4e"); o = sheet(p, "poster_i", "x", -.020, .002, -6.87, -6.49, 1.20, 1.465, (), "plain", "#3fae4e"); o.data.materials[0] = sk.mat("img", "g_board")
+    sheet(p, "plate", "x", -.020, .020, -4.47, -4.17, .17, .78, (), "metal", "#867763"); sheet(p, "plate_in", "x", -.024, .004, -4.44, -4.20, .20, .75, (), "paint", "#94836c")
+    for z in (.32, .47, .62): sheet(p, "plate_h", "x", -.027, .003, -4.345, -4.285, z - .03, z + .03, (), "plain", "#4d4437")
     # 남벽: 장애인 화장실 문 2, 안쪽 통로, 소화전, 바깥 유리문
-    S = [(-3.4, -2.5), (-7.2, -6.2)]
-    ops = [(a, b, -.02, 2.12) for a, b in S] + [(-5.15, -3.65, -.02, H1 + .1), (-11.1, -9.0, -.02, H1 + .1)]
+    S = [(-3.4, -2.48), (-7.2, -6.29)]
+    ops = [(a, b, -.02, 2.2) for a, b in S] + [(-5.15, -3.65, -.02, H1 + .1), (-11.13, -9.12, -.02, H1 + .1)]
     wall(s, "x", (YS - .15, YS), (X0, -.15), (0, H1), ops, pos=SW)
     wall(s, "x", (YS - .15, YS), (-.15, 0), (0, H1), (), pos=SW, col=False)
-    for a, b in S:
-        sheet(p, "wc_frame", "x", YS - .13, .12, a, b, 0, 2.12, [(a + .05, b - .05, -.05, 2.0)], "metal", "#8f8f8a")
-        sheet(p, "wc_leaf", "x", YS - .10, .035, a + .05, b - .05, .01, 2.0, (), "glass", "#37514c")
-        sheet(p, "wc_mark", "x", YS - .064, .003, a + .3, a + .55, 1.3, 1.62, (), "plain", "#b8323a" if a > -5 else "#2f6fc0")
-        sheet(p, "wc_mark2", "x", YS - .061, .002, a + .37, a + .48, 1.36, 1.55, (), "plain", "#eef1f2")
-        cyl(p, "wc_pull", .012, .45, (b - .14, YS - .03, .85), "Z", col="#c9c5ba", **METAL)
+    for a, b in S:                                                       # v01 316·322·340: 뿌연 검은 유리 미닫이 + 위 유리, 표지, 기둥 쪽 안내판·스위치
+        f = a > -5; sheet(p, "wc_frame", "x", YS - .13, .12, a, b, 0, 2.2, [(a + .045, b - .045, -.05, 2.155)], "metal", "#a5a49d")
+        sheet(p, "wc_leaf", "x", YS - .095, .030, a + .045, b - .045, .01, 1.935, (), "milk", "#505d56"); bx(p, "wc_rail", a + .045, b - .045, YS - .105, YS - .050, 1.935, 1.985, "metal", "#c3c2ba")
+        bx(p, "wc_stile", a + .045, a + .095, YS - .100, YS - .058, .01, 1.935, "metal", "#a9a8a0"); sheet(p, "wc_top", "x", YS - .085, .010, a + .045, b - .045, 1.985, 2.155, (), "milk", "#8f978f")
+        bx(p, "wc_box", a + .05, a + .15, YS - .05, YS + .05, 2.03, 2.13, "plain", "#e9e8e3")
+        u = -2.86 if f else -6.68; pic(p, "wc_mark", "x", YS - .064, .0015, u - .085, u + .085, 1.52, 1.675, "wc_red" if f else "wc_blue")
+        u = -3.14 if f else -6.40; cyl(p, "wc_hex", .034, .002, (u, YS - .0635, 1.255), "Y", col="#2450b4", **PL); bx(p, "wc_hexl", u - .02, u + .02, YS - .0618, YS - .0612, 1.249, 1.261, "plain", "#dfe8f6")
         solid(a, YS - .12, 0, b, YS - .03, 2.1)
-        sign(p, b + .22 if a < -5 else a - .2, YS, 2.02, 1)
-        sheet(p, "wc_plate", "x", YS, .01, b + .1, b + .3, 1.22, 1.45, (), "plain", "#5a5560")
-        sheet(p, "wc_plate", "x", YS, .01, b + .1, b + .3, .82, .98, (), "plain", "#2c4d9a")
+        u = -3.475 if f else -6.18; sign(p, u + (.03 if f else -.04), YS, 2.05, 1); [pic(p, "sign_i", "y", u + (.03 if f else -.04) + (.0136 if q > 0 else -.0156), .002, YS + .038, YS + .298, 2.064, 2.238, "wc_sign") for q in (-1, 1)]
+        pic(p, "wc_plate", "x", YS, .008, u - .062, u + .062, 1.385, 1.52, "wc_f" if f else "wc_m")
+        bx(p, "wc_sw", u - .036, u + .036, YS, YS + .008, 1.19, 1.30, "plain", "#ecebe5"); bx(p, "wc_swb", u - .022, u + .022, YS + .008, YS + .012, 1.205, 1.285, "plain", "#f6f5f0")
     hydrant(p, "x", YS, 1, -6.02, -5.36, .2, 1.42)
-    cyl(p, "siren", .06, .03, (-5.62, YS, 2.1), "Y", col="#eceae5", **PL)
+    cyl(p, "siren", .068, .022, (-5.79, YS, 2.02), "Y", col="#eceae5", fillet=.008, **PL); cyl(p, "siren_in", .040, .030, (-5.79, YS, 2.02), "Y", col="#d6d8d8", fillet=.010, **PL)
+    bx(p, "bellbox", -5.59, -5.50, YS, YS + .035, 1.455, 1.575, "plain", "#a3a5a4"); bx(p, "bellbox_l", -5.555, -5.535, YS + .035, YS + .037, 1.475, 1.49, "plain", "#b9333a"); bx(p, "bellpipe", -5.555, -5.535, YS, YS + .016, 1.575, H1, "plain", "#e6e4de")
     # 바깥 유리문
-    glazing(p, "x", YS - .08, [-11.07, -10.02, -9.03], 0, H1, (2.05,))
-    glass_door(p, "x", YS - .08, -11.0, -10.06, 0, 2.0, side=1)
-    exit_sign(c, -10.05, YS + .2, H1, along="x")
-    tactile(s, -10.9, -10.0, YS + .35, YS + .65)
+    glazing(p, "x", YS - .08, [-11.10, -10.12, -9.15], 0, H1, (2.05,)); bx(p, "mid", -11.08, -10.14, YS - .12, YS - .04, 1.03, 1.085, None, "#a9a59c", **METAL)
+    q = YS - .03; M7 = dict(col="#b7b4aa", **METAL)                         # 문짝 하나: 테, 위 닫힘 상자, 파란 띠(글자 없음), 왼쪽 막대 손잡이
+    for u0, u1, z0, z1 in ((-10.09, -10.05, .01, 2.0), (-9.22, -9.18, .01, 2.0), (-10.09, -9.18, .01, .10), (-10.09, -9.18, 1.92, 2.0)): bx(p, "leaf", u0, u1, q - .02, q + .02, z0, z1, **M7)
+    bx(p, "closer", -10.08, -9.55, q + .02, q + .06, 1.93, 1.995, **M7); bx(p, "strip", -10.05, -9.22, q + .001, q + .003, .89, 1.01, "plain", "#1f2547"); bx(p, "mark", -9.86, -9.52, q + .003, q + .0045, .935, .965, "plain", "#dfe5ef"); bx(p, "mark", -9.42, -9.36, q + .003, q + .0045, .92, .98, "plain", "#2f9a6a")
+    cyl(p, "pull", .016, .70, (-9.99, q + .07, .66), "Z", col="#ddd9cd", **METAL); [cyl(p, "post", .008, .07, (-9.99, q, z), "Y", col="#ddd9cd", **METAL) for z in (.76, 1.26)]; bx(p, "tag", -10.05, -9.99, q + .001, q + .003, 1.45, 1.56, "plain", "#c6d93a")
+    sk.DOORS.append(dict(id="g-1053_0", c=[-9.63, YS - .08, 0], w=.94, h=2.0, t=.05, along="x", leaves=[], locked=True))
+    exit_sign(c, -9.65, YS + .2, H1, along="x"); tactile(s, -9.95, -9.35, YS + .35, YS + .65)
     # 정수기
     q = root("Water", loc=(-1.3, YS, 0), rz=180)
     box(q, "body", (.46, .42, 1.22), (0, -.23, .02), col="#e9e9e6", fillet=.015, **PL)
@@ -587,8 +674,7 @@ def corridor1():
         box(q, "tap", (.03, .05, .05), (sx * .07, -.45, .93), col="#2c2e31", **PL)
     sheet(p, "wt_note", "x", YS + .455, .002, -1.44, -1.16, 1.06, 1.17, (), "paper", "#cfe0ea")
     solid(-1.55, YS, 0, -1.05, YS + .46, 1.24)
-    sheet(p, "note", "x", YS, .006, -.75, -.42, 1.42, 1.72, (), "paper", "#e2e6ee")
-    bx(p, "conduit", -.32, -.30, YS, YS + .02, .1, H1, "plain", "#e6e4de")
+    pic(p, "note", "x", YS, .006, -1.395, -1.015, 1.43, 1.70, "st_map"); bx(p, "conduit", -.955, -.915, YS, YS + .024, .1, H1, "plain", "#e6e4de")
     # 안쪽 통로
     q = root("Passage")
     y1 = -6.4
@@ -596,9 +682,13 @@ def corridor1():
     ceiling(q, [(-5.3, y1), (-3.5, y1), (-3.5, YS - .15), (-5.3, YS - .15)], H1)
     solid(-5.3, y1, -.3, -3.5, YS, 0)
     wall(q, "y", (-5.3, -5.15), (y1, YS - .15), (0, H1), pos=SW)
-    wall(q, "y", (-3.65, -3.5), (y1, YS - .15), (0, H1), [(-4.9, -4.0, -.02, 2.1)], neg=SW)
+    wall(q, "y", (-3.65, -3.5), (y1, YS - .15), (0, H1), [(-5.6, -4.7, -.02, 2.1)], neg=SW)
     wall(q, "x", (y1 - .15, y1), (-5.3, -3.5), (0, H1), [(-4.85, -3.95, -.02, 2.05)], pos=SW)
-    sheet(q, "pd", "y", -3.62, .035, -4.9, -4.0, 0, 2.1, (), "glass", "#2b3a38"); solid(-3.64, -4.9, 0, -3.5, -4.0, 2.1)
+    sheet(q, "pd", "y", -3.62, .035, -5.6, -4.7, 0, 2.1, (), "glass", "#2b3a38"); solid(-3.64, -5.6, 0, -3.5, -4.7, 2.1)
+    sheet(q, "pdf", "x", y1, .035, -4.90, -3.90, 0, 2.09, [(-4.83, -3.97, -.05, 1.93)], "metal", "#c2bfb3"); cyl(q, "pdp", .011, .42, (-4.70, y1 + .05, .90), "Z", col="#cfcbc0", **METAL)
+    sheet(q, "gdf", "y", -5.15, .020, -4.50, -3.55, 0, 2.06, [(-4.455, -3.595, -.05, 2.015)], "paint", "#c8c5bb"); sheet(q, "gd", "y", -5.15, .012, -4.455, -3.595, .012, 2.015, (), "paint", "#d2cfc6"); cyl(q, "gdk", .024, .055, (-5.138, -3.70, 1.03), "X", col="#cfcac0", **METAL)
+    for x0, x1 in ((-5.15, -4.88), (-3.92, -3.65)):
+        bx(q, "psign", x0, x1, -4.652, -4.628, 2.05, 2.21, "plain", "#34302f"); bx(q, "psign_w", x0 + .012, x1 - .012, -4.6545, -4.6255, 2.066, 2.194, "plain", "#efeee9"); bx(q, "psign_l", x0 + .06, x1 - .05, -4.6555, -4.6245, 2.115, 2.150, "plain", "#6d6a69")
     sheet(q, "pd", "x", y1 - .06, .035, -4.85, -3.95, 0, 2.05, (), "glass", "#12161c"); solid(-4.85, y1 - .1, 0, -3.95, y1, 2.05)
     led(q, -4.4, -4.4, H1, 14, along="y")
     probes(-5, -3.8, -6.2, -2.8, 0)

@@ -48,7 +48,7 @@ void main() {
   c *= texture2D(light, vUv1).rgb * 2.0 * expo;
 #endif
   c *= glow;
-#ifdef PANE
+#if defined(PANE) && !defined(MILK)
   c *= mix(1.0, 9.5, smoothstep(0.18, 0.5, min(vTint.r, min(vTint.g, vTint.b))));     // a pale pane has a blind or film right behind it: it is not night glass
 #endif
   if (glow > 1.9) c *= lamp;       // seen in the floor, a lamp is as bright as it really is
@@ -91,12 +91,12 @@ void main() {
 // kind -> what it shares with others: f0 = reflectance facing it, gloss = at a grazing angle
 const SHINE = {
   floor: { f0: 0.04, gloss: 0.6, floor: true, soft: 1.2 }, dark: { f0: 0.05, gloss: 0.55, floor: true },
-  glass: { f0: 0.1, gloss: 0.9, rough: 0, metal: 0 }, clear: { f0: 0.12, gloss: 0.85, rough: 0, metal: 0 },
+  glass: { f0: 0.1, gloss: 0.9, rough: 0, metal: 0 }, clear: { f0: 0.12, gloss: 0.85, rough: 0, metal: 0 }, milk: { f0: 0.045, gloss: 0.7, rough: 0, metal: 0 },
   metal: { f0: 0.32, gloss: 0.7, rough: 3.6, metal: 1 }, granite: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
-  stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }, travert: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
+  hide: { f0: 0.03, gloss: 0.42, rough: 3.4, metal: 0 }, stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }, travert: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
   gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, m_floor: { f0: 0.035, gloss: 0.55, floor: true, soft: 1.3 }, h_floor: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, plank: { f0: 0.022, gloss: 0.4, floor: true, soft: 1.8 }, c_floor: { f0: 0.08, gloss: 0.78, floor: true }, e_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floorc: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
 };
-const GLOSSY = { studio: 0, dino: 0, c1a_mint: 0, c_board1: 1.2, c_board2: 1.2, c_board3: 1.2, c_board4: 1.2, c1a_board: 1.2, c1l_board: 1.2, c2a_b1: 1.2, c2a_b2: 1.2, c2r_wb: 1.2, c1r_wb: 1.2, x2_wboard: 1.2, white1: 1.2 };   // pictures behind glass or film, and whiteboards: lamps show in them
+const GLOSSY = { studio: 0, dino: 0, c1a_mint: 0, c_board1: 1.2, c_board2: 1.2, c_board3: 1.2, c_board4: 1.2, c1a_board: 1.2, c1l_board: 1.2, c2a_b1: 1.2, c2a_b2: 1.2, c2r_wb: 1.2, c1r_wb: 1.2, x2_wboard: 1.2, white1: 1.2, gblk: 0.6, gblkh: 0.6, wb_a: 1.0, wb_b: 1.0 };   // pictures behind glass or film, and whiteboards: lamps show in them
 const FLOORS = [0, 1.5, 3, 4.2, 7.81, 11.2, 11.41, 11.71, 14.58, 15.01, 15.31, 17.94, 18.41, 18.61, 19.26];   // heights where polished floors lie
 
 export function createSchoolWalk(host, base, options) {
@@ -161,11 +161,12 @@ export function createSchoolWalk(host, base, options) {
       uniforms.map.value = textures[image.file];
       if (!image.colored && !image.image) uniforms.gain.value = 1 / ((image.mean[0] + image.mean[1] + image.mean[2]) / 3);
     }
-    const lit = !(kind === "emit" || kind === "glass" || kind === "clear" || (image && image.glow));
+    const lit = !(kind === "emit" || kind === "glass" || kind === "milk" || kind === "clear" || (image && image.glow));
     if (lit) { defines.LIT = 1; uniforms.light.value = zone.light; }
     if (kind === "emit") uniforms.glow.value = Math.max(1, Math.min(4, +parts[1] || 1));
     if (image && image.glow) uniforms.glow.value = 1.25;
     if (kind === "glass") { uniforms.glow.value = 0.07; defines.PANE = 1; }
+    if (kind === "milk") { defines.PANE = 1; defines.MILK = 1; }      // frosted film with a lit room behind it
     if (kind === "clear") uniforms.opacity.value = +parts[1] || 0.2;
     if (shine) {
       defines.SHINY = 1;
