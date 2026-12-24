@@ -242,7 +242,7 @@ img { display: block; }
 .chips .place { display: flex; align-items: center; gap: 6px; }
 .chips .place b { flex: none; margin: 0 6px 0 10px; font-size: 13.5px; }
 @media (max-width: 900px) {                       /* one line per building, swiped sideways */
-  .chips { flex-direction: column; align-items: stretch; margin: 0 calc(-1 * var(--pad)); }
+  .chips { flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin: 0 calc(-1 * var(--pad)); }
   .chips .place { overflow-x: auto; scrollbar-width: none; padding: 0 var(--pad); }
   .chips .place b { margin-left: 0; }
   .chips .chip { flex: none; }

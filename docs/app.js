@@ -138,7 +138,8 @@ function showSpace(i) {
   });
   strip.hidden = items.length < 2;
   chipButtons.forEach((b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false"));
-  chipButtons[i].scrollIntoView({ block: "nearest", inline: "center" });
+  const cb = chipButtons[i], row = cb.parentNode, a = cb.getBoundingClientRect(), r = row.getBoundingClientRect();
+  row.scrollLeft += a.left + a.width / 2 - r.left - r.width / 2;      // 버튼 줄만 움직인다(화면 전체가 밀리지 않게)
   showItem(0);
 }
 
