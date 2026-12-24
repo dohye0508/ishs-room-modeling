@@ -81,8 +81,12 @@ SPACES.forEach((sp, i) => {
   const b = el("button", { type: "button", className: "chip", textContent: sp.name });
   b.setAttribute("aria-pressed", "false");
   b.addEventListener("click", () => { location.hash = "#lobby/" + sp.id; });
-  chips.appendChild(b);
+  const name = sp.group || "";
+  let row = Array.prototype.find.call(chips.children, (r) => r.dataset.name === name);
+  if (!row) { row = el("div", { className: "place" }); row.dataset.name = name; if (name) row.appendChild(el("b", { textContent: name })); chips.appendChild(row); }
+  row.appendChild(b);
 });
+const chipButtons = SPACES.map((sp, i) => chips.querySelectorAll(".chip")[i]);
 
 function dropWalk() {
   if (walk) walk.destroy();
@@ -96,7 +100,7 @@ function startWalk() {
   walk = sp.school ? createSchoolWalk(walkLayer, "assets/", { start: sp.at }) : createLobbyWalk(walkLayer, sp.glb, { start: sp.start, label: sp.name });
   walkLayer.appendChild(el("p", { className: "hint", textContent: sp.school ? "WASD 이동 · Shift 달리기 · Space 점프 · E 문 열기 · 화면을 누르고 끌어 둘러보기" : "WASD 이동 · Space 점프 · 화면을 끌어 둘러보기" }));
   window.__viewer = Object.assign(window.__viewer || {}, {
-    pos: () => walk.pos(), heading: () => walk.heading(), loaded: () => walk.loaded(), feet: () => walk.feet(),
+    walk: () => walk, pos: () => walk.pos(), heading: () => walk.heading(), loaded: () => walk.loaded(), feet: () => walk.feet(),
     simulate: (input, seconds) => walk.simulate(input, seconds)
   });
 }
@@ -133,29 +137,38 @@ function showSpace(i) {
     strip.appendChild(b);
   });
   strip.hidden = items.length < 2;
-  Array.prototype.forEach.call(chips.children, (b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false"));
+  chipButtons.forEach((b, k) => b.setAttribute("aria-pressed", k === i ? "true" : "false"));
+  chipButtons[i].scrollIntoView({ block: "nearest", inline: "center" });
   showItem(0);
 }
 
 // ---- tabs and keys -----------------------------------------------------------------------------------
-let tab = "";
+let tab = "", plan = null, planning = false;
 function route() {
   const parts = location.hash.replace(/^#/, "").split("/");
-  const want = parts[0] === "lobby" ? "lobby" : "objects";
+  const want = parts[0] === "lobby" || (parts[0] === "plan" && $("plan")) ? parts[0] : "objects";
   if (want !== tab) {
     tab = want;
     closeDetail();
     $("objects").hidden = tab !== "objects";
     $("lobby").hidden = tab !== "lobby";
+    if ($("plan")) $("plan").hidden = tab !== "plan";
     document.querySelectorAll(".tabs a").forEach((a) => {
       if (a.dataset.tab === tab) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current");
     });
     window.scrollTo(0, 0);
   }
+  if (tab !== "lobby" && walk) walk.setActive(false);
+  if (plan) plan.setActive(tab === "plan");
+  else if (tab === "plan" && !planning) {
+    planning = true;
+    import("./plan.js").then((m) => m.mountPlan($("plan"), "assets/school/struct.json")).then((p) => { plan = p; plan.setActive(tab === "plan"); })
+      .catch((err) => { console.error("plan failed to load", err); $("plan").textContent = "불러오지 못했습니다. 새로고침해 주세요."; });
+  }
   if (tab === "lobby") {
     const k = SPACES.findIndex((sp) => sp.id === parts[1]);
     showSpace(k >= 0 ? k : Math.max(spaceIndex, 0));
-  } else if (walk) walk.setActive(false);
+  }
 }
 window.addEventListener("hashchange", route);
 route();

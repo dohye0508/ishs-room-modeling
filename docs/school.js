@@ -84,9 +84,10 @@ const SHINE = {
   floor: { f0: 0.05, gloss: 0.62, floor: true }, dark: { f0: 0.05, gloss: 0.55, floor: true },
   glass: { f0: 0.09, gloss: 0.85, rough: 0, metal: 0.7 }, clear: { f0: 0.05, gloss: 0.8, rough: 0, metal: 0 },
   metal: { f0: 0.32, gloss: 0.7, rough: 3.6, metal: 1 }, granite: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
-  stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }
+  stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }, travert: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
+  gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
 };
-const FLOORS = [0, 1.5, 3, 4.2];
+const FLOORS = [0, 1.5, 3, 4.2, 7.81, 11.41, 11.71, 15.01, 15.31, 18.41, 18.61, 19.26];   // heights where polished floors lie
 
 export function createSchoolWalk(host, base, options) {
   const opts = options || {};
@@ -106,7 +107,8 @@ export function createSchoolWalk(host, base, options) {
   if (phone) renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
 
   let feet = 0, yaw = 0, pitch = 0, vy = 0, grounded = true, moved = false, alive = true, loaded = false, pending = 1;
-  let solids = [], doors = [];
+  let doors = [];
+  const solids = [];
   const shared = {
     raw: { value: 0 }, expo: { value: opts.exposure || 1.2 }, mirror: { value: null }, mirrorOn: { value: 0 }, planeY: { value: 0 }
   };
@@ -168,14 +170,23 @@ export function createSchoolWalk(host, base, options) {
 
   // Rooms upstairs cannot be seen from the ground floor, so they are not drawn there.
   function showRooms(all) {
-    for (const z of Object.values(zones)) if (z.up) { const on = all || feet > z.up; for (const n of z.nodes) n.visible = on; }
+    const x = px(), y = py();
+    for (const z of Object.values(zones)) {
+      let on = !z.up || feet > z.up;
+      if (on && z.see) { const b = z.see; on = x > b[0] && x < b[3] && y > b[1] && y < b[4] && feet > b[2] && feet < b[5]; }
+      on = on || all === true || all === z;
+      if (on !== z.on) { z.on = on; for (const n of z.nodes) n.visible = on; }
+    }
   }
 
   // Reflections in glass and metal: one cube picture per zone, taken once from a point inside it.
   function capture(zone) {
     if (!zone.shiny.length || !zone.cube) return;
-    showRooms(true);
-    const target = new THREE.WebGLCubeRenderTarget(phone ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    const hx = camera.position.x, hz = camera.position.z, hf = feet;       // look with the eyes of someone standing there
+    camera.position.x = zone.cube[2][0]; camera.position.z = -zone.cube[2][1]; feet = zone.cube[0][2] + 0.1;
+    showRooms(zone);
+    camera.position.x = hx; camera.position.z = hz; feet = hf;
+    const target = new THREE.WebGLCubeRenderTarget(phone || zone.see ? 256 : 512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
     const cube = new THREE.CubeCamera(0.05, 80, target);
     const [lo, hi, p] = zone.cube;
     cube.position.set(p[0], p[2], -p[1]);
@@ -191,32 +202,60 @@ export function createSchoolWalk(host, base, options) {
     }
   }
 
+  // Two buildings share one space. Each data file says where its own origin lies; the nearest zones load first.
+  const SETS = opts.sets || ["school", "main"];
+  const gap = (z) => {                                          // metres from the walker to the zone's box
+    const [lo, hi] = z.cube, x = px(), y = py();
+    return Math.hypot(Math.max(lo[0] - x, 0, x - hi[0]), Math.max(lo[1] - y, 0, y - hi[1]), 3 * Math.max(lo[2] - feet - 1, 0, feet - hi[2]));
+  };
   async function load() {
-    const [data, pat] = await Promise.all([get(base + "school/school.json"), get(base + "tex/patterns.json")]);
-    solids = data.solid.map((b) => ({ x0: b[0], y0: b[1], z0: b[2], x1: b[3], y1: b[4], z1: b[5] }));
-    const s = opts.start || data.start;
-    camera.position.set(s[0], EYE, -s[1]); feet = s[2]; yaw = THREE.MathUtils.degToRad(s[3] || 0);
-    makeDoors(data.doors);
-    pending = data.zones.length;
+    const pat = get(base + "tex/patterns.json"), queue = [];
+    let start = opts.start;
+    const files = await Promise.all(SETS.map((n) => get(base + n + "/school.json")));
+    files.forEach((data, k) => {
+      const [ox, oy, oz] = data.off || [0, 0, 0], at = (p) => [p[0] + ox, p[1] + oy, p[2] + oz];
+      for (const b of data.solid) solids.push({ x0: b[0] + ox, y0: b[1] + oy, z0: b[2] + oz, x1: b[3] + ox, y1: b[4] + oy, z1: b[5] + oz });
+      makeDoors(data.doors.map((d) => Object.assign({}, d, { c: at(d.c) })));
+      for (const z of data.zones) queue.push({ id: z.id, dir: base + SETS[k] + "/", off: [ox, oy, oz], cube: z.cube.map(at), up: z.up, see: z.see ? [...at(z.see.slice(0, 3)), ...at(z.see.slice(3))] : null });
+      for (const b of data.est || []) guess.push([...at(b.slice(0, 3)), ...at(b.slice(3))]);
+      if (!start) start = [...at(data.start), data.start[3]];
+    });
+    buckets();
+    camera.position.set(start[0], EYE, -start[1]); feet = start[2]; yaw = THREE.MathUtils.degToRad(start[3] || 0);
+    pending = queue.length;
     let done = 0;
-    const total = data.zones.length;
-    await Promise.all(Object.values(pat).map((p) => loadTex(base + "tex/" + p.file, true, !p.image).then((t) => { textures[p.file] = t; })));
-    for (const z of data.zones) {
+    const total = queue.length, pats = await pat;
+    const pictures = {};                                        // a pattern is fetched when the first zone needs it
+    const picture = (p) => pictures[p.file] || (pictures[p.file] = loadTex(base + "tex/" + p.file, true, !p.image).then((t) => { textures[p.file] = t; }));
+    while (queue.length) {
+      queue.sort((a, b) => gap(a) - gap(b));
+      if (phone && done && gap(queue[0]) > 25) {                  // phones: only what is close, the rest when the walker gets there
+        progress.style.display = "none"; pending = 0;
+        await new Promise((ok) => setTimeout(ok, 500));
+        if (!alive) return;
+        continue;
+      }
+      progress.style.display = ""; pending = queue.length;
+      const z = queue.shift();
       const [gltf, light] = await Promise.all([
-        again(() => new Promise((ok, no) => glb.load(base + "school/" + z.id + ".glb", ok, undefined, no))),
-        loadTex(base + "school/" + z.id + "_lm.jpg", true, false)]);
+        again(() => new Promise((ok, no) => glb.load(z.dir + z.id + ".glb", ok, undefined, no))),
+        loadTex(z.dir + z.id + "_lm.jpg", true, false)]);
       if (!alive) return;
       light.anisotropy = 2;
-      const zone = zones[z.id] = { id: z.id, light, shiny: [], cube: z.cube, up: z.up, nodes: [] };
-      const cache = {};
+      const zone = zones[z.id] = { id: z.id, light, shiny: [], cube: z.cube, up: z.up, see: z.see, nodes: [], on: true };
+      const cache = {}, need = new Set();
+      gltf.scene.traverse((o) => { if (o.isMesh) need.add(o.material.name); });
+      await Promise.all([...need].map((name) => { const q = name.replace(/[.]\d{3}$/, "").split("|"), p = q[0] === "img" ? pats[q[1]] : pats[q[0]]; return p ? picture(p) : null; }));
+      if (!alive) return;
       gltf.scene.traverse((o) => {
         if (!o.isMesh) return;
         const name = o.material.name;
         o.material.dispose();
-        o.material = cache[name] || (cache[name] = material(name, zone, pat));
+        o.material = cache[name] || (cache[name] = material(name, zone, pats));
         o.frustumCulled = true;
       });
       for (const node of gltf.scene.children.slice()) {
+        node.position.x += z.off[0]; node.position.y += z.off[2]; node.position.z -= z.off[1];
         world.add(node);
         zone.nodes.push(node);
         node.updateMatrixWorld(true);
@@ -224,7 +263,7 @@ export function createSchoolWalk(host, base, options) {
         if (leaf) leaf.nodes.push(node);
       }
       capture(zone);
-      pending -= 1; done += 1;
+      done += 1; pending = queue.length;
       progress.textContent = "불러오는 중… " + done + "/" + total;
       if (done === 1) {
         loaded = true;
@@ -246,12 +285,12 @@ export function createSchoolWalk(host, base, options) {
   // -- doors: the modelled leaves, turning on their hinges
   const leafByNode = {};
   function makeDoors(list) {
-    doors = list.map((d) => {
+    doors = doors.concat(list.map((d) => {
       const along = d.along === "x", half = d.w / 2, t = Math.max(d.t, 0.05) / 2;
       const box = along ? { x0: d.c[0] - half, x1: d.c[0] + half, y0: d.c[1] - t, y1: d.c[1] + t }
         : { x0: d.c[0] - t, x1: d.c[0] + t, y0: d.c[1] - half, y1: d.c[1] + half };
       box.z0 = d.c[2]; box.z1 = d.c[2] + d.h;
-      const door = { id: d.id, c: d.c, w: d.w, along, locked: d.locked, box, open: false, angle: 0, target: 0, shut: !d.locked, leaves: [] };
+      const door = { id: d.id, c: d.c, w: d.w, along, locked: d.locked, empty: !!d.empty, box, open: false, angle: 0, target: 0, shut: !d.locked, leaves: [] };
       for (const l of d.leaves) {
         const a = THREE.MathUtils.degToRad(l.rz);
         const leaf = { nodes: [], nx: -Math.sin(a), ny: Math.cos(a) };      // where the free edge goes for a positive turn
@@ -260,7 +299,7 @@ export function createSchoolWalk(host, base, options) {
         door.leaves.push(leaf);
       }
       return door;
-    });
+    }));
   }
   const px = () => camera.position.x, py = () => -camera.position.z;
   // The door the walker could use now: close by, on this floor and ahead.
@@ -297,6 +336,10 @@ export function createSchoolWalk(host, base, options) {
   prompt.addEventListener("click", () => { useDoor(); canvas.focus({ preventScroll: true }); });
   host.appendChild(prompt);
   let promptText = "";
+  // Rooms nobody filmed: only their size comes from the floor plan, so say so while the walker is inside.
+  const guess = [], note = document.createElement("div");
+  note.className = "hint guess"; note.textContent = "추정 · 안이 찍히지 않아 크기만 맞춘 방"; note.style.display = "none"; host.appendChild(note);
+  let guessing = false;
   function overlaps(b, x, y, r) { return x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1; }
   function updateDoors(dt) {
     for (const d of doors) {
@@ -310,20 +353,32 @@ export function createSchoolWalk(host, base, options) {
     }
     shake = Math.max(0, shake - dt);
     const near = loaded ? nearDoor() : null;
-    const text = !near ? "" : near.locked ? "잠긴 문" : near.open ? "E · 문 닫기" : "E · 문 열기";
+    const text = !near ? "" : near.empty ? "안은 아직 없음" : near.locked ? "잠긴 문" : near.open ? "E · 문 닫기" : "E · 문 열기";
     if (text !== promptText) { promptText = text; prompt.textContent = text; prompt.style.display = text ? "" : "none"; prompt.disabled = !!(near && near.locked); }
+    const g = guess.some((b) => px() > b[0] && px() < b[3] && py() > b[1] && py() < b[4] && feet > b[2] - 0.1 && feet < b[5] + 0.3);
+    if (g !== guessing) { guessing = g; note.style.display = g ? "" : "none"; }
     prompt.style.translate = shake ? Math.sin(shake * 60) * 5 + "px 0" : "";
   }
 
   // -- collision: everything solid is an upright box
+  // sorted into 4 m squares, so only the few nearby are looked at
+  const SQ = 4, grid = new Map(), none = [];
+  function buckets() {
+    grid.clear();
+    for (const b of solids) for (let i = Math.floor((b.x0 - 0.5) / SQ); i <= Math.floor((b.x1 + 0.5) / SQ); i++) for (let j = Math.floor((b.y0 - 0.5) / SQ); j <= Math.floor((b.y1 + 0.5) / SQ); j++) {
+      const k = i * 4096 + j;
+      if (grid.has(k)) grid.get(k).push(b); else grid.set(k, [b]);
+    }
+  }
+  const around = (x, y) => grid.get(Math.floor(x / SQ) * 4096 + Math.floor(y / SQ)) || none;
   function hits(x, y, r, lo, hi) {
-    for (const b of solids) if (b.z1 > lo && b.z0 < hi && overlaps(b, x, y, r)) return true;
+    for (const b of around(x, y)) if (b.z1 > lo && b.z0 < hi && overlaps(b, x, y, r)) return true;
     for (const d of doors) if (d.shut && d.box.z1 > lo && d.box.z0 < hi && overlaps(d.box, x, y, r)) return true;
     return false;
   }
   function groundAt(x, y, from) {
     let g = -Infinity;
-    for (const b of solids) if (b.z1 <= from + 1e-4 && b.z1 > g && overlaps(b, x, y, 0.1)) g = b.z1;
+    for (const b of around(x, y)) if (b.z1 <= from + 1e-4 && b.z1 > g && overlaps(b, x, y, 0.1)) g = b.z1;
     return g;
   }
   let ground = 0;
@@ -483,7 +538,7 @@ export function createSchoolWalk(host, base, options) {
     else if (mirrorWanted) mirrorWanted = false;
     else if (ratio > 0.7) { ratio = 0.7; renderer.setPixelRatio(ratio); loop.resize(); }
   }
-  function draw() { showRooms(false); drawMirror(); renderer.render(scene, camera); }
+  function draw() { showRooms(null); drawMirror(); renderer.render(scene, camera); }
   const loop = runLoop(host, renderer, camera, (dt) => { advance(dt, currentInput()); updateDoors(dt); draw(); if (!opts.steady) watch(dt); });
 
   const still = { forward: 0, strafe: 0, left: false, right: false, run: false, jump: false };
@@ -544,7 +599,7 @@ export function createSchoolWalk(host, base, options) {
       target.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
-      for (const n of [canvas, stick, hop, prompt, progress]) n.remove();
+      for (const n of [canvas, stick, hop, prompt, note, progress]) n.remove();
     }
   };
 }

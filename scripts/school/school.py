@@ -614,7 +614,7 @@ def stairs():
     ZONE[0] = "hall"
     s, p, c = root("Stair"), root("StairProps"), root("StairCeil")
     TR = (XB - XA) / 9                                        # 2번째 계단 디딤 폭
-    TOPZ = 8.25
+    TOPZ = 7.0      # 그 위와 3층으로 오르는 계단은 d_link.py(z_link)가 잇는다
     # 서쪽 외벽
     wall(s, "y", (X0 - .2, X0), (YS - .15, YE), (0, H1), [(-2.15, -.45, 1.04, 2.69)], pos=SW)
     wall(s, "y", (X0 - .2, X0), (YE, YN + .2), (-.1, TOPZ), pos=WHITE, skirt=(False, False))
@@ -678,16 +678,10 @@ def stairs():
         bx(p, "em", x - .09, x + .09, YN - .05, YN, z, z + .16, None, "#fdfdfa", emit=1.0, fin="PLASTIC")
     # 위층으로 이어지는 계단의 밑면과 2층 천장 가장자리
     bx(s, "edge", X0, XA, YE - .15, YE + .004, H1 + .006, F2 - .13, "paint", WHITE)
-    flight(s, "y", X0, XA, YE, F2, 10, 1, .30, nose=True)
-    bx(s, "landing3", X0, XA, YC, YN, F2 + 1.3, F2 + 1.5, "paint", WHITE)
-    solid(X0, YC, F2 + 1.3, XA, YN, F2 + 1.5)
-    slab_poly(s, "soffit", "x", YC, YN - YC, [(XA - .02, F2 + 1.5), (XB, F2 + 3.0), (XB, F2 + 2.8), (XA - .02, F2 + 1.3)], "paint", WHITE)
-    bx(s, "lid", XB, XC, .85, YN, F2 + 2.8, F2 + 2.95, "paint", WHITE)
-    bx(s, "lid2", X0, XA, .55, YN, TOPZ, TOPZ + .1, "paint", WHITE)
-    bx(s, "lid2_wall", XA, XA + .1, YC, YN, F2 + 1.5, TOPZ, "paint", WHITE)
     bx(s, "drop", XB, XC, .78, .904, F2 + H2 + .006, F2 + 2.8, "paint", WHITE)
     bx(s, "drop2", X0, XA, .62, .754, F2 + H2 + .006, TOPZ, "paint", WHITE)
-    led(c, (X0 + XA) / 2, 4.6, F2 + 1.3, 72, along="x"); led(c, (XB + XC) / 2, 4.5, F2 + 2.8, 105, along="x")
+    # 위 두 참의 등(모양은 d_link.py 에 있고 여기서는 빛만)
+    sk.lamp("Up", ((X0 + XA) / 2, 4.7, 9.10), 45); sk.lamp("Up", ((XB + XC) / 2, 4.6, 10.3), 80)
     # 지하로 내려가는 계단 (줄로 막음)
     flight(s, "y", XB, XC, YE + 2.1, -1.2, 8, -1, .30, nose=False)
     floor(s, [(XB, YE + 2.05), (XC, YE + 2.05), (XC, YN), (XB, YN)], -1.2, .2)
@@ -696,7 +690,6 @@ def stairs():
     slab_poly(s, "dskirt", "y", XC - SKIRT, SKIRT, [(YE, .09), (YE + 2.1, -1.11), (YE + 2.1, -1.4), (YE, -.2)], None, BLACK)
     tactile(s, XB + .3, XC - .3, .05, .35)
     q = root("Rope1"); stanchion(q, (XB + .2, YE - .06), (XC - .2, YE - .06)); solid(XB, YE - .1, 0, XC, YE, 2.2)
-    q = root("Rope2"); stanchion(q, (X0 + .2, YE - .25), (XA - .2, YE - .25), F2); solid(X0, YE - .3, F2, XA, YE - .2, F2 + 2.2)
     probes(X0 + .2, XA - .2, .9, 5.5, 1.6, .8); probes(XA, XB, 3.6, 5.5, 2.4, .8); probes(XB + .2, XC - .2, .9, 5.5, 3.6, .8)
     probes(XB + .2, XC - .2, .9, 2.4, .0, .8, (.3, 1.2))
     # 2층 승강기 홀

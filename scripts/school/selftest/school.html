@@ -2,16 +2,17 @@
 <link rel="stylesheet" href="../viewer/style.css">
 <style>html,body{margin:0;background:#111;color:#eee;font:12px monospace}#host{width:1280px;height:720px;position:relative}#host canvas{width:100%;height:100%;opacity:1}pre{position:absolute;left:0;top:0;margin:4px;background:#000a;z-index:9}</style>
 <div id="host"></div><pre id="out">loading</pre>
-<script src="school_routes.js"></script>
+<script src="school_routes.js"></script><script src="main_routes.js"></script>
 <script type="importmap">{ "imports": { "three": "../viewer/vendor/three.module.min.js", "three/addons/": "../viewer/vendor/jsm/" } }</script>
 <script type="module">
 import { createSchoolWalk } from "../viewer/school.js";
 const q = new URLSearchParams(location.search), out = document.getElementById("out");
-const w = createSchoolWalk(document.getElementById("host"), "../viewer/assets/", { steady: true, mirror: q.get("mirror") !== "0", exposure: +(q.get("expo") || 0) || undefined });
+const w = createSchoolWalk(document.getElementById("host"), "../viewer/assets/", { steady: true, sets: q.get("sets") ? q.get("sets").split(",") : undefined, mirror: q.get("mirror") !== "0", exposure: +(q.get("expo") || 0) || undefined });
 await new Promise((r) => { const t = setInterval(() => { if (w.loaded() && w.pending() === 0) { clearInterval(t); r(); } }, 100); });
 w.setActive(false);
 const res = [];
-if (q.get("shot")) {                          // x,y,z,heading,tilt,useDoor,walkSeconds
+window.w = w; window.at = (x, y, z, h, t) => { w.place(x - 71.71, y + 23.55, z + 7.81, h, t || 0); w.simulate({}, 0.05); w.render(); };
+if (q.get("hold")) { out.remove(); } else if (q.get("shot")) {                          // x,y,z,heading,tilt,useDoor,walkSeconds
   const [x, y, z, h, tilt, door, walk] = q.get("shot").split(",").map(Number);
   w.place(x, y, z, h, tilt);
   if (door) { w.useDoor(); w.simulate({}, 1, true); }
@@ -26,6 +27,6 @@ if (q.get("shot")) {                          // x,y,z,heading,tilt,useDoor,walk
     go(5); const t = performance.now(); go(40); const ms = (performance.now() - t) / 40;
     res.push(n + " " + ms.toFixed(1) + " ms (" + Math.round(1000 / ms) + " fps) " + JSON.stringify(w.info()));
   }
-} else window.runSchoolTests(w, res, q.get("part"));
+} else if (+q.get("part") > 5) window.runMainTests(w, res, q.get("part")); else window.runSchoolTests(w, res, q.get("part"));
 if (q.get("fps")) console.log("FPS " + res.join(" | ")); out.textContent = res.join("\n"); if (!res.length) out.remove(); document.title = "DONE";
 </script>

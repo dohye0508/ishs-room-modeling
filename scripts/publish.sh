@@ -4,12 +4,16 @@ cd "$(dirname "$0")"
 python make_spaces.py || exit 1
 R=../ishs-room-modeling
 rm -rf $R/docs && cp -r viewer $R/docs && touch $R/docs/.nojekyll
+# 학교 구조 탭(방 배치 자료)은 공개본에 넣지 않는다: 사용자가 공개해도 된다고 하면 이 세 줄을 뺀다
+rm -f $R/docs/assets/school/struct.json $R/docs/plan.js $R/docs/plan3d.js $R/docs/nav.js
+sed -i '/data-tab="plan"/d; /id="plan"/d' $R/docs/index.html
+if grep -rqE "D[1-4]_[A-Z]|LeeDoHye|gmail" $R/docs --include=*.js --include=*.json --include=*.html --include=*.glb; then echo "공개하면 안 되는 이름이 남아 있음"; grep -rlE "D[1-4]_[A-Z]|LeeDoHye|gmail" $R/docs | head; exit 1; fi
 mkdir -p $R/models/school $R/scripts/spaces $R/scripts/school
 for z in lobby hall corr2 aud c31 c32 c33 study; do cp out_school/$z.glb $R/models/school/; done
 rm -f $R/scripts/building.py $R/scripts/build_building.py $R/scripts/bake_building.sh $R/scripts/walk_test.py $R/scripts/queue.sh
 cp kit.py KIT.md make_spaces.py publish.sh $R/scripts/
 cp sk.py lobby_parts.py school.py join_school.py run_school.sh render_school.py pattern_tex.py school_bake.py bake_school.sh lm_fill.py lm_oidn.py lm_encode.py export_school.py $R/scripts/school/
-cp -r selftest $R/scripts/school/ 2>/dev/null; rm -f $R/scripts/school/selftest/routes.js $R/scripts/school/selftest/index.html $R/scripts/school/selftest/run.sh
+cp -r selftest $R/scripts/school/ 2>/dev/null; rm -f $R/scripts/school/selftest/main_routes.js $R/scripts/school/selftest/cdp.mjs.bak $R/scripts/school/selftest/routes.js $R/scripts/school/selftest/index.html $R/scripts/school/selftest/run.sh
 cp spaces/*.py $R/scripts/spaces/
 cd $R && git add -A 2>/dev/null && git commit -q -m "$1
 

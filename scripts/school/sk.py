@@ -14,6 +14,7 @@ TX = {"paint": "paint", "leather": "leather", "fabric": "fabric", "wood": "wood"
       "terrazzo": "floor", "lobby_floor": "floor", "terrazzo_dark": "dark", "lobby_patch": "dark",
       "ceiling_tile": "ceil", "stone_white": "stone", "granite_black": "granite", "plastic": "plain"}
 MATS = {}
+IMG_MEAN = {n: v["mean"] for n, v in json.loads((__import__("pathlib").Path(__file__).parent / "viewer/assets/tex/patterns.json").read_text(encoding="utf-8")).items() if v.get("image")}
 
 
 def mat(kind, col, val=None):
@@ -23,7 +24,7 @@ def mat(kind, col, val=None):
         m = bpy.data.materials.new(name)
         m.use_nodes = True
         b = m.node_tree.nodes["Principled BSDF"]
-        c = (*k.lin({"exit": "#39c79a", "info": "#3a3a3c", "poster": "#c9dce0"}.get(col, col) if kind == "img" else col), 1)
+        c = (*IMG_MEAN.get(col, (.5, .5, .5)), 1) if kind == "img" and col not in ("exit", "info", "poster") else (*k.lin({"exit": "#39c79a", "info": "#3a3a3c", "poster": "#c9dce0"}.get(col, col) if kind == "img" else col), 1)
         b.inputs["Base Color"].default_value = c
         b.inputs["Roughness"].default_value = {"floor": 0.25, "dark": 0.3, "metal": 0.35, "glass": 0.05}.get(kind, 0.7)
         b.inputs["Specular IOR Level"].default_value = 0.0 if kind not in ("floor", "dark", "metal", "glass") else 0.5

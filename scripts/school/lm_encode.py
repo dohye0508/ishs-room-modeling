@@ -51,6 +51,7 @@ def thin(L, raw, m, isl):
 
 
 GAIN = {}
+BASE = .54 if sys.argv[1] == 'out_main' else .94      # 본관은 등이 밝아 자주동 로비와 같은 밝기로 낮춘다 (구역마다 다르면 이음매가 보인다)
 for z in zones:
     a = np.load(D / f"{z}.npy")
     m = a[..., 3] > .5
@@ -62,7 +63,7 @@ for z in zones:
         L[y0:y1, x0:x1] = wide[cy + y0 - y:cy + y1 - y, cx + x0 - x:cx + x1 - x]
     thin(L, np.nan_to_num(a[..., :3].astype(np.float32)), m, np.load(D / f"{z}_isl.npy"))
     y = L @ np.array([.2126, .7152, .0722], np.float32)
-    L = (y[..., None] + (L - y[..., None]) * SAT.get(z, .6)) * GAIN.get(z, .94) + AMB.get(z, .11)
+    L = (y[..., None] + (L - y[..., None]) * SAT.get(z, .6)) * GAIN.get(z, BASE) + AMB.get(z, .11)
     e = np.clip(soft(L) / SCALE, 0, 1)
     s = np.where(e <= .0031308, e * 12.92, 1.055 * e ** (1 / 2.4) - .055)
     s = s * 255 + np.random.default_rng(0).uniform(-.5, .5, s.shape[:2])[..., None]

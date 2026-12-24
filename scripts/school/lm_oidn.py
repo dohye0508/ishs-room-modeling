@@ -18,9 +18,8 @@ t.interface.new_socket("Image", in_out="OUTPUT", socket_type="NodeSocketColor")
 im, dn, out = t.nodes.new("CompositorNodeImage"), t.nodes.new("CompositorNodeDenoise"), t.nodes.new("NodeGroupOutput")
 t.links.new(im.outputs[0], dn.inputs[0]); t.links.new(dn.outputs[0], out.inputs[0])
 sc.compositing_node_group = t; sc.render.use_compositing = True
-for z in A[1:]:
-    t0 = time.time()
-    a = np.load(D / f"{z}_fill.npy"); h, w = a.shape[:2]
+def dn_one(a, z):
+    h, w = a.shape[:2]
     g = bpy.data.images.new(z, w, h, float_buffer=True, alpha=False, is_data=True)
     g.pixels.foreach_set(np.concatenate([a, np.ones((h, w, 1), np.float32)], 2).ravel()); g.update()
     im.image = g
@@ -29,6 +28,16 @@ for z in A[1:]:
     bpy.ops.render.render(write_still=True)
     r = bpy.data.images.load(str(D / f"{z}_dn.exr")); r.colorspace_settings.name = "Non-Color"
     b = np.empty(w * h * 4, np.float32); r.pixels.foreach_get(b)
-    b = b.reshape(h, w, 4)[..., :3]
-    np.save(D / f"{z}_dn.npy", b.astype(np.float16))
-    print("OIDN", z, "mean", a.mean().round(4), "->", b.mean().round(4), "sec", round(time.time() - t0, 1), flush=True)
+    im.image = None
+    for q in (g, r): bpy.data.images.remove(q)                       # 비우지 않으면 뒤 구역에서 메모리가 모자라 죽는다
+    return b.reshape(h, w, 4)[..., :3].astype(np.float16)
+
+
+for z in A[1:]:
+    t0 = time.time()
+    a = np.load(D / f"{z}_fill.npy"); h = len(a); T, V = 4096, 128      # 큰 그림은 128줄씩 겹치게 잘라서
+    b = np.empty(a.shape, np.float16)
+    for y in range(0, h, T):
+        p, q = max(0, y - V), min(h, y + T + V); b[y:y + T] = dn_one(a[p:q], z)[y - p:y - p + T]
+    np.save(D / f"{z}_dn.npy", b)
+    print("OIDN", z, "mean", a.mean().round(4), "->", b.mean(dtype=np.float64).round(4), "sec", round(time.time() - t0, 1), flush=True)

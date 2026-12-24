@@ -16,7 +16,8 @@ from mathutils.bvhtree import BVHTree
 
 A = sys.argv[sys.argv.index("--") + 1:]
 OUT, RES, SPP = Path(__file__).parent / A[0], int(A[1]), int(A[2])
-RZ = lambda z, full=int(A[1]): full * 3 // 4 if z in ("c31", "c32", "c33") else full      # noqa: E731  교실은 작아서 그림도 작게
+MAIN, AREA = A[0] == "out_main", {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
+RZ = lambda z, full=int(A[1]): full * 3 // 4 if z in ("c31", "c32", "c33") else (1024 if PROBE else min(2816, max(768, math.ceil(math.sqrt(AREA[z] / .86) * full * (.36 if z in ("r1", "r2", "r3") else 1) / 128) * 128))) if MAIN else full      # noqa: E731  교실은 작아서 그림도 작게
 NOBAKE, PROBE = "nobake" in A[4:], "probe" in A[4:]      # probe: 안 보이거나 빛이 전혀 안 닿는 면을 찾아 keep.npy 로 저장
 PAT = json.loads((Path(__file__).parent / "viewer/assets/tex/patterns.json").read_text(encoding="utf-8"))
 DATA = json.loads((OUT / "school.json").read_text(encoding="utf-8"))
@@ -90,9 +91,15 @@ rng = np.random.default_rng(1)
 
 
 def visible(pts, n):
+    if MAIN:                                       # 14 m 안쪽 자리에서만 (복도 끝에서 봐도 그 사이 자리에서 이미 보인다)
+        near = P[((P - pts[0]) ** 2).sum(1) < 14 ** 2]
+        if not len(near):
+            return False
+    else:
+        near = P
     for p in pts:
         q = p + n * .006
-        d = P - q
+        d = near - q
         side = d @ n
         ok = np.nonzero(side > .02)[0]
         if not len(ok):
@@ -102,7 +109,7 @@ def visible(pts, n):
         pick = np.concatenate([order[:10], order[10:60:5], order[60::max(1, len(order) // 14)]])
         qv = Vector(q)
         for i in pick:
-            v = Vector(P[i] - q); L = v.length
+            v = Vector(near[i] - q); L = v.length
             if tree.ray_cast(qv, v / L, L)[0] is None:
                 return True
     return False
@@ -112,8 +119,22 @@ kept = total = 0
 PART = os.environ.get("PART")                      # "i/n": 보이는 면 찾기만 n 갈래로 나눠 한다
 if PART:
     PI, PN = map(int, PART.split("/")); vis = np.zeros(sum(len(o.polys) for o in objs), bool)
-KEEP = None if PART else np.logical_or.reduce([np.load(f) for f in sorted(OUT.glob("vis_*.npy"))]) if PROBE else np.load(OUT / "keep.npy")
+import hashlib, pickle  # noqa: E401,E402
+CACHE = {}                                         # 물체 모양이 그대로면 지난번 결과를 다시 쓴다 (본관만)
+if MAIN:
+    for f in OUT.glob("cache_*.pkl"):
+        CACHE.update(pickle.loads(f.read_bytes()))
+    for o in objs:
+        o.sig = hashlib.md5(o.name.encode() + np.round(o.co, 4).tobytes() + str(len(o.polys)).encode()).hexdigest()
+    NEW, todo_ = {}, [o for o in objs if o.sig not in CACHE]
+    print("CACHED", len(objs) - len(todo_), "todo", len(todo_), flush=True)
+    if PART:                                       # 물체 단위로 나눠 맡는다
+        mine = sorted(todo_, key=lambda o: -len(o.polys))[PI::PN]; mine_ids = {id(o) for o in mine}
+KEEP = None if PART else (np.concatenate([CACHE.get(o.sig, np.ones(len(o.polys), bool)) for o in objs]) if MAIN else np.logical_or.reduce([np.load(f) for f in sorted(OUT.glob("vis_*.npy"))])) if PROBE else np.load(OUT / "keep.npy")
 for o in objs:
+    if PART and MAIN and id(o) not in mine_ids:
+        o.faces = []; total += len(o.polys); continue
+    t_start = total
     o.faces = []                                   # (삼각형들, 법선, 넓이, 정점 번호)
     for poly, ts in zip(o.polys, o.tris):
         c = o.co[np.array(ts)]
@@ -121,7 +142,7 @@ for o in objs:
         ar = np.linalg.norm(cr, axis=1)
         s = ar.sum()
         total += 1
-        if s < 1e-9 or (KEEP is not None and not KEEP[total - 1]) or (PART and total % PN != PI):
+        if s < 1e-9 or (KEEP is not None and not KEEP[total - 1]) or (PART and not MAIN and total % PN != PI):
             continue
         n = cr.sum(0) / np.linalg.norm(cr.sum(0))
         if o.leaf is None and KEEP is None:
@@ -136,8 +157,13 @@ for o in objs:
         if PART:
             vis[total - 1] = True
         o.faces.append((ts, n, s / 2, poly, total - 1)); kept += 1
+    if PART and MAIN:
+        NEW[o.sig] = vis[t_start:total].copy()
 print("VISIBLE", kept, "/", total, round(time.time() - T0, 1), flush=True)
 
+if PART and MAIN:
+    (OUT / f"cache_{int(time.time())}_{PI}.pkl").write_bytes(pickle.dumps(NEW))
+    sys.exit(0)
 if PART:
     np.save(OUT / f"vis_{PI}.npy", vis)
     sys.exit(0)
@@ -376,7 +402,7 @@ def glb(path, nodes):
                   "TEXCOORD_0": acc(t0.astype("<f4"), 5126, "VEC2", 34962),
                   "COLOR_0": acc(np.round(np.concatenate([rgb, np.ones((len(rgb), 1))], 1) * 65535).astype("<u2"), 5123, "VEC4", 34962, True),
                   "TEXCOORD_1": acc(np.round(np.clip(t1, 0, 1) * 65535).astype("<u2"), 5123, "VEC2", 34962, True)}
-            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear"):
+            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss"):
                 at["NORMAL"] = acc(nrm.astype("<f4"), 5126, "VEC3", 34962)
             big = len(pos) > 65535
             pr.append({"attributes": at, "material": mats[m],
@@ -402,9 +428,10 @@ allz = sorted({o.zone for o in objs})
 for z in allz:
     zo = [o for o in objs if o.zone == z and o.faces]
     isl = [s for o in zo for s in islands(o)]
+    AREA[z] = sum(s.w * s.h for s in isl if s.c is None)
     RES = RZ(z)
     dens, fill = pack(isl, RES)
-    if not PROBE and not NOBAKE:
+    if not PROBE and not NOBAKE and z in zones:
         np.save(OUT / f"{z}_isl.npy", np.array([(s.x, s.y, s.px, s.py) for s in isl if s.c is None], np.int32))
     of = {}                                        # (객체, 면) -> 섬
     for s in isl:
@@ -416,7 +443,7 @@ for z in allz:
         loc = tuple(hinge[o.leaf][1]["hinge"]) if o.leaf else (0, 0, 0)
         key = o.leaf or "static"
         bag = nodes.setdefault(key, (loc, {}))[1].setdefault(group(o.mat), [[], [], [], [], []])
-        unlit = split(o.mat)[0] in UNLIT or o.mat.startswith("img|exit")
+        unlit = split(o.mat)[0] in UNLIT or split(o.mat)[:2] == ("img", "exit")
         for i, (ts, n, ar, poly, _) in enumerate(o.faces):
             ids = np.array(ts).ravel()
             p = o.co[ids]
@@ -446,7 +473,7 @@ for z in allz:
                 pp[m] = tuple(v[first] for v in a) + (inv.ravel(),)
             out.append((name, loc, pp))
         r = glb(OUT / f"{z}.glb", out)
-        print("ZONE", z, "islands", len(isl), "px/m", round(dens, 1), "fill", round(fill, 2), "tris", r[0], "mats", r[1], "KB", r[2],
+        print("ZONE", z, "res", RES, "area", round(AREA[z]), "islands", len(isl), "px/m", round(dens, 1), "fill", round(fill, 2), "tris", r[0], "mats", r[1], "KB", r[2],
               round(time.time() - T0, 1), flush=True)
     bake.append((z, lit, unl, isl))
 if NOBAKE:
@@ -471,7 +498,7 @@ def flat(name):
         c = PAT[hexc if kind == "img" else kind]["mean"]
     else:
         c = [(v / 12.92 if v <= .04045 else ((v + .055) / 1.055) ** 2.4) for v in (int(hexc[i:i + 2], 16) / 255 for i in (0, 2, 4))]
-    em = float(val or 1) if kind == "emit" else (2.0 if name.startswith("img|exit") else 0)
+    em = float(val or 1) if kind == "emit" else (2.0 if split(name)[:2] == ("img", "exit") else 0)
     if em == 3.0:
         em = 0                                     # LED 판은 면광원이 대신한다
     if em:

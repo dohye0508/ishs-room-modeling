@@ -1,0 +1,36 @@
+<!doctype html><meta charset="utf-8"><title>plan selftest</title>
+<link rel="stylesheet" href="../viewer/style.css">
+<style>html,body{margin:0;height:100%}#plan{padding:0!important;height:100vh!important;gap:0!important}canvas{opacity:1!important;transition:none!important}pre{position:fixed;left:0;top:0;margin:0;background:#000c;color:#fff;font:12px monospace;z-index:9}.bare .plan-side,.bare .plan-bar,.bare .hint{display:none!important}.bare #plan{grid-template-columns:1fr!important}</style>
+<main id="plan" class="view"></main><pre id="out">loading</pre>
+<script type="importmap">{ "imports": { "three": "../viewer/vendor/three.module.min.js", "three/addons/": "../viewer/vendor/jsm/" } }</script>
+<script type="module">
+import { mountPlan } from "../viewer/plan.js";
+const q = new URLSearchParams(location.search), out = document.getElementById("out"), res = [];
+if (!q.get("ui")) document.body.classList.add("bare");
+const p = await mountPlan(document.getElementById("plan"), "../viewer/assets/school/struct.json");
+p.setActive(false);
+if (q.get("floors")) p.show(q.get("floors").split(",").map((k) => p.floors.findIndex((f) => f.id === k)));
+if (q.get("spread")) p.setSpread(true);
+if (q.get("door")) p.choose(p.doors.findIndex((d) => d.id === q.get("door")));
+if (q.get("walk")) { const [x, y, z, h, t] = q.get("walk").split(",").map(Number); p.setWalk(true, [x, y, z, h]); p.place(x, y, z, h, t); }
+if (q.get("view")) p.view(...q.get("view").split(",").slice(0, 3).map(Number), q.get("view").split(",").length > 3 ? q.get("view").split(",").slice(3).map(Number) : null);
+if (q.get("test")) {
+  const say = (ok, s) => res.push((ok ? "OK   " : "FAIL ") + s);
+  const [a, b] = p.nav.reachable(); res.push("칸 " + b + " 중 출구에 닿는 칸 " + a);
+  const start = p.doors.map((d) => d.locked); let bad = 0, n = 0; const no = [];
+  p.doors.forEach((d) => { d.locked = false; });
+  p.nav.solve();
+  p.doors.forEach((d, k) => {                                     // 하나씩: 열면 지나가고 잠그면 막히는가
+    const o = p.nav.passes(k); d.locked = true; const c = p.nav.passes(k); d.locked = false; n++;
+    if (!o.cells || (!o.through && !(o.lo || o.hi)) || c.through) { bad++; res.push("FAIL 문 " + d.id + " " + d.name + " " + JSON.stringify([o, c])); } else if (!o.through) no.push(d.id);
+  });
+  say(!bad, "문 " + n + "개 하나씩 열고 잠그기" + (no.length ? " (한쪽만 만든 문 " + no.length + "개)" : ""));
+  if (q.get("test") === "2") res.push("한쪽만: " + no.join(" "));
+  p.doors.forEach((d, k) => { d.locked = start[k]; }); p.nav.solve(); bad = 0; let far = [0, ""];
+  p.doors.forEach((d) => { if (d.locked) return; const r = p.nav.route(d.c[0], d.c[1], d.c[2], 1.2); if (!r) { bad++; res.push("FAIL 길 없음 " + d.id + " " + d.name + " " + p.floors[d.f].id); } else if (r.metres > far[0]) far = [r.metres, d.name]; });
+  say(!bad, "잠기지 않은 문 " + start.filter((x) => !x).length + "개에서 출구까지 길, 가장 먼 곳 " + far[0].toFixed(0) + " m " + far[1]);
+}
+await new Promise((r) => setTimeout(r, 400)); if (!q.get("view") && !q.get("walk")) p.settle(); p.draw(); { const c = document.querySelector("canvas"), im = new Image(); im.src = c.toDataURL("image/png"); await im.decode(); im.style.cssText = "position:absolute;inset:0;width:100%;height:100%;max-width:none;border-radius:inherit"; c.after(im); }
+if (q.get("dbg")) { const c = document.querySelector("canvas"), g = c.getContext("webgl2"), px = new Uint8Array(4 * 9); p.draw(); for (let i = 0; i < 9; i++) { const o = new Uint8Array(4); g.readPixels(c.width * (0.3 + 0.05 * i), c.height * 0.5, 1, 1, g.RGBA, g.UNSIGNED_BYTE, o); res.push([...o].join(",")); } res.push(c.width + "x" + c.height, getComputedStyle(c).cssText.slice(0, 0) + [getComputedStyle(c).opacity, getComputedStyle(c).position, c.clientWidth, c.clientHeight].join(" ")); }
+out.textContent = res.join("\n"); if (!res.length) out.remove(); document.title = "DONE";
+</script>
