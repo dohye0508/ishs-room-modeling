@@ -29,8 +29,8 @@ void main() {
   vClip = gl_Position;
 }`;
 const FRAG = `
-uniform sampler2D map, light, mirror; uniform samplerCube env;
-uniform float raw, gain, expo, glow, opacity, f0, gloss, planeY, mirrorOn; uniform vec3 boxLo, boxHi, probe;
+uniform sampler2D map, light, mirror; uniform samplerCube env, near;
+uniform float raw, lamp, gain, expo, glow, opacity, f0, gloss, planeY, mirrorOn; uniform vec3 boxLo, boxHi, probe, nearAt; uniform float nearOn;
 varying vec2 vUv, vUv1; varying vec3 vTint, vWorld; varying vec4 vClip;
 #ifdef SHINY
 varying vec3 vN;
@@ -48,6 +48,10 @@ void main() {
   c *= texture2D(light, vUv1).rgb * 2.0 * expo;
 #endif
   c *= glow;
+#ifdef PANE
+  c *= mix(1.0, 9.5, smoothstep(0.18, 0.5, min(vTint.r, min(vTint.g, vTint.b))));     // a pale pane has a blind or film right behind it: it is not night glass
+#endif
+  if (glow > 1.9) c *= lamp;       // seen in the floor, a lamp is as bright as it really is
   float a = opacity;
 #ifdef SHINY
   vec3 v = normalize(vWorld - cameraPosition), n = normalize(vN);
@@ -61,17 +65,22 @@ void main() {
     float far = clamp(length(vWorld - cameraPosition) / 9.0, 0.15, 1.0), sum = 0.0;
     for (int i = -4; i <= 4; i++) {   // polished terrazzo: reflections smear up and down
       float w = exp(-float(i * i) * 0.12);
-      refl += w * textureLod(mirror, s + vec2(0.0, float(i) * 0.016 / (0.6 + far)), 2.2).rgb; sum += w;
+      refl += w * textureLod(mirror, s + vec2(0.0, float(i) * 0.017 * SOFT / (0.6 + far)), 0.6 + 2.1 * SOFT).rgb; sum += w;
     }
     refl /= sum;
     c = mix(c, refl, fr);
   }
   #else
   vec3 t = max((boxHi - vWorld) / r, (boxLo - vWorld) / r);      // the zone's cube picture, placed on its walls
-  vec3 q = vWorld + r * max(min(min(t.x, t.y), t.z), 0.0) - probe;
-  refl = textureLod(env, q, ROUGH).rgb;
-  c = c * (1.0 - fr) + refl * fr * mix(vec3(1.0), vTint * 1.6, METAL);
-  a = max(a, fr);
+  vec3 q = vWorld + r * max(min(min(t.x, t.y), t.z), 0.0);
+  refl = textureLod(env, q - probe, ROUGH).rgb;
+  if (nearOn > 0.5 && all(greaterThan(nearAt, boxLo)) && all(lessThan(nearAt, boxHi))) {      // a sharper picture, taken where the walker is
+    float k = smoothstep(11.0, 6.0, length(vWorld - nearAt));
+    if (k > 0.0) refl = mix(refl, textureLod(near, q - nearAt, ROUGH).rgb, k);
+  }
+  float b = opacity * (1.0 - fr);                                // see-through glass dims its own tint, never what it reflects
+  a = b + fr;
+  c = (c * b + refl * fr * mix(vec3(1.0), vTint * 1.6, METAL)) / a;
   #endif
 #endif
   if (raw > 0.5) { gl_FragColor = vec4(c, a); return; }      // pictures used inside reflections stay linear
@@ -81,12 +90,13 @@ void main() {
 }`;
 // kind -> what it shares with others: f0 = reflectance facing it, gloss = at a grazing angle
 const SHINE = {
-  floor: { f0: 0.05, gloss: 0.62, floor: true }, dark: { f0: 0.05, gloss: 0.55, floor: true },
-  glass: { f0: 0.09, gloss: 0.85, rough: 0, metal: 0.7 }, clear: { f0: 0.05, gloss: 0.8, rough: 0, metal: 0 },
+  floor: { f0: 0.04, gloss: 0.6, floor: true, soft: 1.2 }, dark: { f0: 0.05, gloss: 0.55, floor: true },
+  glass: { f0: 0.1, gloss: 0.9, rough: 0, metal: 0 }, clear: { f0: 0.12, gloss: 0.85, rough: 0, metal: 0 },
   metal: { f0: 0.32, gloss: 0.7, rough: 3.6, metal: 1 }, granite: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
   stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }, travert: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
-  gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true }, m_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floor: { f0: 0.06, gloss: 0.62, floor: true }, plank: { f0: 0.04, gloss: 0.5, floor: true }, c_floor: { f0: 0.08, gloss: 0.78, floor: true }, e_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floorc: { f0: 0.06, gloss: 0.62, floor: true }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
+  gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, m_floor: { f0: 0.035, gloss: 0.55, floor: true, soft: 1.3 }, h_floor: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, plank: { f0: 0.022, gloss: 0.4, floor: true, soft: 1.8 }, c_floor: { f0: 0.08, gloss: 0.78, floor: true }, e_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floorc: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
 };
+const GLOSSY = { studio: 0, dino: 0, c1a_mint: 0, c_board1: 1.2, c_board2: 1.2, c_board3: 1.2, c_board4: 1.2, c1a_board: 1.2, c1l_board: 1.2, c2a_b1: 1.2, c2a_b2: 1.2, c2r_wb: 1.2, c1r_wb: 1.2, x2_wboard: 1.2, white1: 1.2 };   // pictures behind glass or film, and whiteboards: lamps show in them
 const FLOORS = [0, 1.5, 3, 4.2, 7.81, 11.2, 11.41, 11.71, 14.58, 15.01, 15.31, 17.94, 18.41, 18.61, 19.26];   // heights where polished floors lie
 
 export function createSchoolWalk(host, base, options) {
@@ -110,7 +120,8 @@ export function createSchoolWalk(host, base, options) {
   let doors = [];
   const solids = [];
   const shared = {
-    raw: { value: 0 }, expo: { value: opts.exposure || 1.2 }, mirror: { value: null }, mirrorOn: { value: 0 }, planeY: { value: 0 }
+    raw: { value: 0 }, lamp: { value: 1 }, expo: { value: opts.exposure || 1.2 }, mirror: { value: null }, mirrorOn: { value: 0 }, planeY: { value: 0 },
+    near: { value: null }, nearAt: { value: new THREE.Vector3() }, nearOn: { value: 0 }
   };
   const texLoader = new THREE.TextureLoader(), glb = new GLTFLoader();
   const textures = {}, disposables = [];
@@ -137,12 +148,13 @@ export function createSchoolWalk(host, base, options) {
 
   function material(name, zone, pat) {
     const parts = name.replace(/[.]\d{3}$/, "").split("|"), kind = parts[0];
-    const image = kind === "img" ? pat[parts[1]] : pat[kind], shine = SHINE[kind], defines = {};
+    const image = kind === "img" ? pat[parts[1]] : pat[kind], shine = SHINE[kind] || (kind === "img" && parts[1] in GLOSSY ? { f0: 0.045, gloss: 0.6, rough: GLOSSY[parts[1]], metal: 0 } : null), defines = {};
     const uniforms = {
       map: { value: null }, light: { value: null }, gain: { value: 1 }, glow: { value: 1 }, opacity: { value: 1 },
       f0: { value: 0 }, gloss: { value: 0 }, env: { value: null }, boxLo: { value: new THREE.Vector3() },
       boxHi: { value: new THREE.Vector3() }, probe: { value: new THREE.Vector3() },
-      raw: shared.raw, expo: shared.expo, mirror: shared.mirror, mirrorOn: shared.mirrorOn, planeY: shared.planeY
+      raw: shared.raw, lamp: shared.lamp, expo: shared.expo, mirror: shared.mirror, mirrorOn: shared.mirrorOn, planeY: shared.planeY,
+      near: shared.near, nearAt: shared.nearAt, nearOn: shared.nearOn
     };
     if (image) {
       defines.MAP = 1;
@@ -153,13 +165,13 @@ export function createSchoolWalk(host, base, options) {
     if (lit) { defines.LIT = 1; uniforms.light.value = zone.light; }
     if (kind === "emit") uniforms.glow.value = Math.max(1, Math.min(4, +parts[1] || 1));
     if (image && image.glow) uniforms.glow.value = 1.25;
-    if (kind === "glass") uniforms.glow.value = 0.12;
+    if (kind === "glass") { uniforms.glow.value = 0.07; defines.PANE = 1; }
     if (kind === "clear") uniforms.opacity.value = +parts[1] || 0.2;
     if (shine) {
       defines.SHINY = 1;
       defines.ROUGH = (shine.rough || 0).toFixed(1);
       defines.METAL = (shine.metal || 0).toFixed(1);
-      if (shine.floor) defines.FLOOR = 1; else zone.shiny.push(uniforms);
+      if (shine.floor) { defines.FLOOR = 1; defines.SOFT = (shine.soft || 1).toFixed(2); } else zone.shiny.push(uniforms);
       uniforms.f0.value = shine.f0; uniforms.gloss.value = shine.gloss;
     }
     const m = new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: FRAG, uniforms, defines, transparent: kind === "clear" });
@@ -252,6 +264,7 @@ export function createSchoolWalk(host, base, options) {
         const name = o.material.name;
         o.material.dispose();
         o.material = cache[name] || (cache[name] = material(name, zone, pats));
+        if (o.material.defines.SHINY && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
         o.frustumCulled = true;
       });
       for (const node of gltf.scene.children.slice()) {
@@ -497,6 +510,7 @@ export function createSchoolWalk(host, base, options) {
   const under = camera.clone();
   const size = new THREE.Vector2(), plane = new THREE.Plane(), clip = new THREE.Vector4(), corner = new THREE.Vector4();
   const nothing = new THREE.Texture();
+  const LAMP = opts.lamp || 16;                                 // a ceiling lamp against the walls it lights, as measured in the videos
   let mirrorWanted = opts.mirror !== false;
   function drawMirror() {
     let h = null;
@@ -521,14 +535,43 @@ export function createSchoolWalk(host, base, options) {
     world.scale.y = -1; world.position.y = 2 * h; world.updateMatrixWorld(true);
     shared.mirror.value = nothing;
     renderer.setRenderTarget(target);
-    shared.raw.value = 1;
+    shared.raw.value = 1; shared.lamp.value = LAMP;
     renderer.render(scene, under);
-    shared.raw.value = 0;
+    shared.raw.value = 0; shared.lamp.value = 1;
     renderer.setRenderTarget(null);
     world.scale.y = 1; world.position.y = 0; world.updateMatrixWorld(true);
     shared.mirror.value = target.texture; shared.planeY.value = h; shared.mirrorOn.value = 1;
   }
-  // Slow machine: give up the floor mirror first, then some resolution.
+  // Windows and metal close by reflect what stands around the walker. Two cube pictures take turns: while one is shown,
+  // the other is drawn anew from where the walker is now, one side per frame, and only after walking a little.
+  const EYES = [0, 1].map(() => {
+    const t = new THREE.WebGLCubeRenderTarget(512, { type: THREE.HalfFloatType, generateMipmaps: true, minFilter: THREE.LinearMipmapLinearFilter });
+    return { target: t, cube: new THREE.CubeCamera(0.05, 60, t), at: new THREE.Vector3(1e9, 0, 0) };
+  });
+  let nearWanted = opts.near !== false && !phone, shownEye = 0, side = 6, stale = false;
+  function drawNear(all) {
+    if (!nearWanted || !loaded) { shared.nearOn.value = 0; return; }
+    const e = EYES[1 - shownEye];
+    if (side > 5) {
+      if (!stale && EYES[shownEye].at.distanceTo(camera.position) < 0.7) return;
+      stale = false; side = 0;
+      e.at.copy(camera.position); e.cube.position.copy(e.at); e.cube.updateMatrixWorld(true);
+      if (e.cube.coordinateSystem === null) { e.cube.coordinateSystem = renderer.coordinateSystem; e.cube.updateCoordinateSystem(); e.cube.updateMatrixWorld(true); }
+    }
+    const on = shared.nearOn.value;
+    shared.nearOn.value = 0; shared.mirrorOn.value = 0; shared.raw.value = 1; shared.lamp.value = LAMP / 4;
+    do {
+      e.target.texture.generateMipmaps = side === 5;             // smaller copies once all six sides are there
+      renderer.setRenderTarget(e.target, side);
+      renderer.render(scene, e.cube.children[side]);
+      side++;
+    } while (all && side < 6);
+    renderer.setRenderTarget(null);
+    e.target.texture.generateMipmaps = true;
+    shared.raw.value = 0; shared.lamp.value = 1; shared.nearOn.value = on;
+    if (side > 5) { shownEye = 1 - shownEye; shared.near.value = e.target.texture; shared.nearAt.value.copy(e.at); shared.nearOn.value = 1; }
+  }
+  // Slow machine: give up the walker's own reflections, then the floor mirror, then some resolution.
   let slow = 0, frames = 0, ratio = renderer.getPixelRatio();
   function watch(dt) {
     if (pending > 0 || ++frames < 60) return;
@@ -536,10 +579,11 @@ export function createSchoolWalk(host, base, options) {
     if (slow < 45) return;
     slow = 0; frames = 0;
     if (ratio > 1) { ratio = 1; renderer.setPixelRatio(1); loop.resize(); }
+    else if (nearWanted) nearWanted = false;
     else if (mirrorWanted) mirrorWanted = false;
     else if (ratio > 0.7) { ratio = 0.7; renderer.setPixelRatio(ratio); loop.resize(); }
   }
-  function draw() { showRooms(null); drawMirror(); renderer.render(scene, camera); }
+  function draw(all) { showRooms(null); drawNear(all === true); drawMirror(); renderer.render(scene, camera); }
   const loop = runLoop(host, renderer, camera, (dt) => { advance(dt, currentInput()); updateDoors(dt); draw(); if (!opts.steady) watch(dt); });
 
   const still = { forward: 0, strafe: 0, left: false, right: false, run: false, jump: false };
@@ -598,6 +642,7 @@ export function createSchoolWalk(host, base, options) {
       world.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
       for (const d of disposables) d.dispose();
       target.dispose();
+      for (const e of EYES) e.target.dispose();
       renderer.dispose();
       renderer.forceContextLoss();
       for (const n of [canvas, stick, hop, prompt, note, progress]) n.remove();

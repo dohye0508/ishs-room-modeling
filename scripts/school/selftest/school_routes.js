@@ -22,6 +22,8 @@ window.runSchoolTests = (w, res, part) => {
   const want = (p) => !part || part === "0" || +part === p;
   if (want(3)) {
     // every door that opens: shut = blocked, E = opens, walk through, E again = shut
+    for (const q of w.doors()) if (q.open) { q.open = false; q.target = 0; }      // 앞 시험이 열어 둔 문을 모두 닫고 시작
+    w.simulate({}, 1.2, true);
     for (const d of w.doors().filter((d) => d.c[0] >= -28)) {              // 본관·창의동 문은 main_routes.js 의 10·11·18·19번이 본다
       const a = d.along ? [d.c[0], d.c[1] - 1.1, 0] : [d.c[0] - 1.1, d.c[1], -90], z = d.c[2];
       const front = d.locked && d.along && d.c[1] < -1.3 ? [d.c[0], d.c[1] + 1.1, 180] : a;
