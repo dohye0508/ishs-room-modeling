@@ -97,6 +97,7 @@ const SHINE = {
   glass: { f0: 0.1, gloss: 0.9, rough: 0, metal: 0 }, clear: { f0: 0.12, gloss: 0.85, rough: 0, metal: 0 }, milk: { f0: 0.045, gloss: 0.7, rough: 0, metal: 0 },
   metal: { f0: 0.32, gloss: 0.7, rough: 3.6, metal: 1 }, granite: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
   hide: { f0: 0.03, gloss: 0.42, rough: 3.4, metal: 0 }, stone: { f0: 0.03, gloss: 0.4, rough: 2.5, metal: 0 }, travert: { f0: 0.05, gloss: 0.6, rough: 1.5, metal: 0 },
+  mir: { f0: 0.86, gloss: 0.95, rough: 0, metal: 0 }, bleach: { f0: 0.03, gloss: 0.45, floor: true, soft: 1.8 }, beigev: { f0: 0.045, gloss: 0.6, floor: true, soft: 1.2 }, svinyl: { f0: 0.04, gloss: 0.55, floor: true, soft: 1.4 },
   gloss: { f0: 0.05, gloss: 0.65, rough: 1.2, metal: 0 }, marble: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, m_floor: { f0: 0.035, gloss: 0.55, floor: true, soft: 1.3 }, h_floor: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, plank: { f0: 0.022, gloss: 0.4, floor: true, soft: 1.8 }, c_floor: { f0: 0.08, gloss: 0.78, floor: true }, e_floor: { f0: 0.05, gloss: 0.62, floor: true }, h_floorc: { f0: 0.06, gloss: 0.62, floor: true, soft: 0.15 }, brushed: { f0: 0.2, gloss: 0.5, rough: 3.6, metal: 1 }
 };
 const GLOSSY = { studio: 0, dino: 0, c1a_mint: 0, c_board1: 1.2, c_board2: 1.2, c_board3: 1.2, c_board4: 1.2, c1a_board: 1.2, c1l_board: 1.2, c2a_b1: 1.2, c2a_b2: 1.2, c2r_wb: 1.2, c1r_wb: 1.2, x2_wboard: 1.2, white1: 1.2, gblk: 0.6, gblkh: 0.6, wb_a: 1.0, wb_b: 1.0 };   // pictures behind glass or film, and whiteboards: lamps show in them
@@ -166,10 +167,11 @@ export function createSchoolWalk(host, base, options) {
       uniforms.map.value = textures[image.file];
       if (!image.colored && !image.image) uniforms.gain.value = 1 / ((image.mean[0] + image.mean[1] + image.mean[2]) / 3);
     }
-    const lit = !(kind === "emit" || kind === "glass" || kind === "milk" || kind === "clear" || (image && image.glow));
+    const lit = !(kind === "emit" || kind === "glass" || kind === "milk" || kind === "clear" || kind === "mir" || (image && image.glow));
     if (lit) { defines.LIT = 1; uniforms.light.value = zone.light; }
     if (kind === "emit") uniforms.glow.value = Math.max(1, Math.min(4, +parts[1] || 1));
     if (image && image.glow) uniforms.glow.value = 1.25;
+    if (kind === "mir") uniforms.glow.value = 0.3;             // a real mirror: nearly all it shows is what stands in front of it
     if (kind === "glass") { uniforms.glow.value = 0.07; defines.PANE = 1; }
     if (kind === "milk") { defines.PANE = 1; defines.MILK = 1; }      // frosted film with a lit room behind it
     if (kind === "clear") uniforms.opacity.value = +parts[1] || 0.2;
@@ -177,7 +179,7 @@ export function createSchoolWalk(host, base, options) {
       defines.SHINY = 1;
       defines.ROUGH = (shine.rough || 0).toFixed(1);
       defines.METAL = (shine.metal || 0).toFixed(1);
-      if (kind === "glass" || kind === "clear" || kind === "milk") defines.PLANAR = 1;
+      if (kind === "glass" || kind === "clear" || kind === "milk" || kind === "mir") defines.PLANAR = 1;
       if (shine.floor) { defines.FLOOR = 1; defines.SOFT = (shine.soft || 1).toFixed(2); } else zone.shiny.push(uniforms);
       uniforms.f0.value = shine.f0; uniforms.gloss.value = shine.gloss;
       if (kind === "glass" && BENT.has(zone.id)) { defines.ROUGH = "3.4"; uniforms.f0.value = 0.06; uniforms.gloss.value = 0.5; }
@@ -190,13 +192,28 @@ export function createSchoolWalk(host, base, options) {
 
   // Rooms upstairs cannot be seen from the ground floor, so they are not drawn there.
   function showRooms(all) {
-    const x = px(), y = py();
+    const x = px(), y = py(); clock += 1;
     for (const z of Object.values(zones)) {
       let on = !z.up || feet > z.up;
       if (on && z.see) { const b = z.see; on = x > b[0] && x < b[3] && y > b[1] && y < b[4] && feet > b[2] && feet < b[5]; }
       on = on || all === true || all === z;
       if (on !== z.on) { z.on = on; for (const n of z.nodes) n.visible = on; }
+      if (on) for (const t of z.tex) used.set(t, clock);
     }
+  }
+  // Graphics memory: pictures of places that cannot be seen from here leave it, the longest unseen first. three.js sends them again when needed.
+  const used = new Map(), ROOM = (phone ? 300 : 800) * 1e6;
+  let clock = 0;
+  const weight = (t) => (t.image ? t.image.width * t.image.height * 5.34 : 0);
+  function tidy() {
+    let sum = 0;
+    for (const t of used.keys()) sum += weight(t);
+    if (sum < ROOM) return sum;
+    for (const [t, at] of [...used].sort((a, b) => a[1] - b[1])) {
+      if (sum < ROOM || at >= clock) break;
+      t.dispose(); used.delete(t); sum -= weight(t);
+    }
+    return sum;
   }
 
   // Reflections in glass and metal: one cube picture per zone, taken once from a point inside it.
@@ -214,12 +231,14 @@ export function createSchoolWalk(host, base, options) {
     shared.raw.value = 1;
     cube.update(renderer, scene);
     shared.raw.value = 0;
-    disposables.push(target);
+    const old = zone.env; zone.env = target;                    // the first picture is replaced once the neighbours are there
     for (const u of zone.shiny) {
       u.env.value = target.texture;
       u.boxLo.value.set(lo[0], lo[2], -hi[1]); u.boxHi.value.set(hi[0], hi[2], -lo[1]);
       u.probe.value.copy(cube.position);
     }
+    if (old) old.dispose();
+    tidy();
   }
 
   // Flat panes standing upright along the walls, sorted by the plane they lie in, each with points spread over it.
@@ -245,7 +264,8 @@ export function createSchoolWalk(host, base, options) {
         seen.add(box);
         const key = ax + s + "," + Math.round(at / 0.04);
         let pl = planes.get(key);
-        if (!pl) planes.set(key, pl = { ax, s, at, n: new THREE.Vector3(ax === "x" ? s : 0, 0, ax === "z" ? s : 0), dots: [] });
+        if (!pl) planes.set(key, pl = { ax, s, at, mir: false, n: new THREE.Vector3(ax === "x" ? s : 0, 0, ax === "z" ? s : 0), dots: [] });
+        if (o.material.name.startsWith("mir")) pl.mir = true;
         const nu = Math.max(1, Math.round((u1 - u0) / 0.7)), ny = Math.max(1, Math.round((y1 - y0) / 0.7)), dA = (u1 - u0) * (y1 - y0) / nu / ny;
         for (let a = 0; a < nu; a++) for (let b = 0; b < ny; b++) {
           const q = new THREE.Vector3(); q[ax] = at * s; q[u] = u0 + (u1 - u0) * (a + 0.5) / nu; q.y = y0 + (y1 - y0) * (b + 0.5) / ny;
@@ -270,7 +290,7 @@ export function createSchoolWalk(host, base, options) {
       for (const b of data.solid) solids.push({ x0: b[0] + ox, y0: b[1] + oy, z0: b[2] + oz, x1: b[3] + ox, y1: b[4] + oy, z1: b[5] + oz });
       makeDoors(data.doors.map((d) => Object.assign({}, d, { c: at(d.c) })));
       for (const z of data.zones) queue.push({ id: z.id, dir: base + SETS[k] + "/", off: [ox, oy, oz], cube: z.cube.map(at), up: z.up, see: z.see ? [...at(z.see.slice(0, 3)), ...at(z.see.slice(3))] : null });
-      for (const b of data.est || []) guess.push([...at(b.slice(0, 3)), ...at(b.slice(3))]);
+      for (const b of data.est || []) guess.push([...at(b.slice(0, 3)), ...at(b.slice(3, 6)), b[6]]);
       if (!start) start = [...at(data.start), data.start[3]];
     });
     buckets();
@@ -295,7 +315,7 @@ export function createSchoolWalk(host, base, options) {
         loadTex(z.dir + z.id + "_lm.jpg", true, false)]);
       if (!alive) return;
       light.anisotropy = 2;
-      const zone = zones[z.id] = { id: z.id, light, shiny: [], cube: z.cube, up: z.up, see: z.see, nodes: [], on: true };
+      const zone = zones[z.id] = { id: z.id, light, shiny: [], cube: z.cube, up: z.up, see: z.see, nodes: [], on: true, tex: new Set([light]), env: null };
       const cache = {}, need = new Set();
       gltf.scene.traverse((o) => { if (o.isMesh) need.add(o.material.name); });
       await Promise.all([...need].map((name) => { const q = name.replace(/[.]\d{3}$/, "").split("|"), p = q[0] === "img" ? pats[q[1]] : pats[q[0]]; return p ? picture(p) : null; }));
@@ -305,6 +325,7 @@ export function createSchoolWalk(host, base, options) {
         const name = o.material.name;
         o.material.dispose();
         o.material = cache[name] || (cache[name] = material(name, zone, pats));
+        if (o.material.uniforms.map.value) zone.tex.add(o.material.uniforms.map.value);
         if (o.material.defines.SHINY && !o.geometry.attributes.normal) o.geometry.computeVertexNormals();
         o.frustumCulled = true;
       });
@@ -325,7 +346,11 @@ export function createSchoolWalk(host, base, options) {
         if (opts.onReady) opts.onReady();
       }
     }
-    for (const z of Object.values(zones)) capture(z);           // again, now that neighbouring zones are there
+    for (const z of Object.values(zones)) {                     // again, now that neighbouring zones are there, one per frame
+      capture(z);
+      if (!opts.steady) await new Promise((ok) => setTimeout(ok, 30));
+      if (!alive) return;
+    }
     progress.remove();
   }
   load().catch((err) => { console.error("school failed to load", err); progress.textContent = "불러오지 못했습니다. 새로고침해 주세요."; });
@@ -393,8 +418,8 @@ export function createSchoolWalk(host, base, options) {
   let promptText = "";
   // Rooms nobody filmed: only their size comes from the floor plan, so say so while the walker is inside.
   const guess = [], note = document.createElement("div");
-  note.className = "hint guess"; note.textContent = "추정 · 영상에 안 찍혀 크기만 맞춘 곳"; note.style.display = "none"; host.appendChild(note);
-  let guessing = false;
+  note.className = "hint guess"; const NOTE = "추정 · 영상에 안 찍혀 크기만 맞춘 곳"; note.style.display = "none"; host.appendChild(note);
+  let guessing = null;
   function overlaps(b, x, y, r) { return x + r > b.x0 && x - r < b.x1 && y + r > b.y0 && y - r < b.y1; }
   function updateDoors(dt) {
     for (const d of doors) {
@@ -410,8 +435,9 @@ export function createSchoolWalk(host, base, options) {
     const near = loaded ? nearDoor() : null;
     const text = !near ? "" : near.empty ? "안은 아직 없음" : near.locked ? "잠긴 문" : near.open ? "E · 문 닫기" : "E · 문 열기";
     if (text !== promptText) { promptText = text; prompt.textContent = text; prompt.style.display = text ? "" : "none"; prompt.disabled = !!(near && near.locked); }
-    const g = guess.some((b) => px() > b[0] && px() < b[3] && py() > b[1] && py() < b[4] && feet > b[2] - 0.1 && feet < b[5] + 0.3);
-    if (g !== guessing) { guessing = g; note.style.display = g ? "" : "none"; }
+    const at = guess.find((b) => px() > b[0] && px() < b[3] && py() > b[1] && py() < b[4] && feet > b[2] - 0.1 && feet < b[5] + 0.3);
+    const g = at ? at[6] || NOTE : null;
+    if (g !== guessing) { guessing = g; note.textContent = g || ""; note.style.display = g ? "" : "none"; }
     prompt.style.translate = shake ? Math.sin(shake * 60) * 5 + "px 0" : "";
   }
 
@@ -568,7 +594,7 @@ export function createSchoolWalk(host, base, options) {
     under.projectionMatrixInverse.copy(under.projectionMatrix).invert();
   }
   // The floor smears its reflection up and down, past the foot of a wall; what is in the closed rooms behind it must not show there.
-  const ROOMS = /^(crm\d|r\d|mroom)$/;
+  const ROOMS = /^(crm\d|r\d|mroom|m3stu|m3clu|m3grp|m3inf)$/;
   function closedRooms() {
     const x = px(), y = py(), inside = (z) => z.cube && x > z.cube[0][0] && x < z.cube[1][0] && y > z.cube[0][1] && y < z.cube[1][1] && feet > z.cube[0][2] - 0.6 && feet < z.cube[1][2] - 0.6;
     const all = Object.values(zones);
@@ -601,7 +627,7 @@ export function createSchoolWalk(host, base, options) {
   }
   // The window that fills most of the view gets a true mirror picture; every other pane makes do with the cube pictures.
   const glassy = new THREE.WebGLRenderTarget(4, 4, { type: THREE.HalfFloatType, stencilBuffer: true, samples: 4 });
-  let paneWanted = opts.pane !== false && !phone, pane = null, nextPane = null, paneTick = 0, paneK = 0;
+  let paneWanted = opts.pane !== false, pane = null, nextPane = null, paneTick = 0, paneK = 0;
   const vp = new THREE.Matrix4(), dot4 = new THREE.Vector4();
   function blocked(q, stop) {                                   // is something solid between the eye and this spot?
     const ox = px(), oy = py(), oz = camera.position.y, dx = q.x - ox, dy = -q.z - oy, dz = q.y - oz;
@@ -620,7 +646,7 @@ export function createSchoolWalk(host, base, options) {
     const c = camera.position, list = [];
     for (const pl of planes.values()) {
       const h = c[pl.ax] * pl.s - pl.at;
-      if (h < 0.03 || h > 14) continue;
+      if (h < 0.03 || h > 14 || (phone && !pl.mir)) continue;
       let w = 0; const inView = [];
       for (const d of pl.dots) {
         if (!d.zone.on) continue;
@@ -628,7 +654,7 @@ export function createSchoolWalk(host, base, options) {
         if (d2 > 225) continue;
         dot4.set(d.q.x, d.q.y, d.q.z, 1).applyMatrix4(vp);
         if (dot4.w < 0 || Math.abs(dot4.x) > dot4.w || Math.abs(dot4.y) > dot4.w) continue;
-        const cos = h / Math.sqrt(d2), part = d.dA * cos / Math.max(d2, 0.1) * (0.15 + 0.85 * Math.pow(1 - cos, 3));
+        const cos = h / Math.sqrt(d2), part = d.dA * cos / Math.max(d2, 0.1) * (pl.mir ? 3 : 0.15 + 0.85 * Math.pow(1 - cos, 3));
         w += part; inView.push(d.q);
       }
       if (w > 0.004) list.push({ pl, w: w * (pl === pane ? 1.4 : 1), h, inView });
@@ -655,12 +681,12 @@ export function createSchoolWalk(host, base, options) {
     }
     if (!pane || paneK <= 0) return;
     renderer.getDrawingBufferSize(size);
-    const w = Math.max(2, Math.round(size.x * 0.6)), hh = Math.max(2, Math.round(size.y * 0.6)), ax = pane.ax, at = pane.at * pane.s;
+    const kq = pane.mir ? (phone ? 0.6 : 1) : 0.6, w = Math.max(2, Math.round(size.x * kq)), hh = Math.max(2, Math.round(size.y * kq)), ax = pane.ax, at = pane.at * pane.s;
     if (glassy.width !== w || glassy.height !== hh) glassy.setSize(w, hh);
     lookBehind(plane.set(e3.copy(pane.n).negate(), pane.at - 0.003));
     world.scale[ax] = -1; world.position[ax] = 2 * at; world.updateMatrixWorld(true);
     const on = shared.mirrorOn.value;
-    shared.pane.value = nothing; shared.mirrorOn.value = 0; shared.raw.value = 1; shared.lamp.value = LAMP / 4;
+    shared.pane.value = nothing; shared.mirrorOn.value = 0; shared.raw.value = 1; shared.lamp.value = pane.mir ? 1 : LAMP / 4;
     renderer.setRenderTarget(glassy);
     renderer.render(scene, under);
     renderer.setRenderTarget(null);
@@ -711,7 +737,7 @@ export function createSchoolWalk(host, base, options) {
     else if (mirrorWanted) mirrorWanted = false;
     else if (ratio > 0.7) { ratio = 0.7; renderer.setPixelRatio(ratio); loop.resize(); }
   }
-  function draw(all) { showRooms(null); drawNear(all === true); shared.paneOn.value = 0; drawMirror(); drawPane(all === true); renderer.render(scene, camera); }
+  function draw(all) { showRooms(null); drawNear(all === true); shared.paneOn.value = 0; drawMirror(); drawPane(all === true); renderer.render(scene, camera); if (clock % 20 === 0) tidy(); }
   const loop = runLoop(host, renderer, camera, (dt) => { advance(dt, currentInput()); updateDoors(dt); draw(); if (!opts.steady) watch(dt); });
 
   const still = { forward: 0, strafe: 0, left: false, right: false, run: false, jump: false };
@@ -769,6 +795,7 @@ export function createSchoolWalk(host, base, options) {
       if (locked()) document.exitPointerLock();
       world.traverse((o) => { if (o.isMesh) { o.geometry.dispose(); o.material.dispose(); } });
       for (const d of disposables) d.dispose();
+      for (const z of Object.values(zones)) if (z.env) z.env.dispose();
       target.dispose(); glassy.dispose();
       for (const e of EYES) e.target.dispose();
       renderer.dispose();

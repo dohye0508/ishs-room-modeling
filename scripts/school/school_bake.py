@@ -16,12 +16,12 @@ from mathutils.bvhtree import BVHTree
 
 A = sys.argv[sys.argv.index("--") + 1:]
 OUT, RES, SPP = Path(__file__).parent / A[0], int(A[1]), int(A[2])
-MAIN, AREA = A[0] in ("out_main", "out_b", "out_c", "out_c1", "out_l"), {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
+MAIN, AREA = A[0] in ("out_main", "out_b", "out_c", "out_c1", "out_l", "out_r"), {}                # 본관: 구역 넓이에 맞춰 그림 크기를 정한다 (1 m 에 RES 점)
 RZ = lambda z, full=int(A[1]): full * 3 // 4 if z in ("c31", "c32", "c33") else (1024 if PROBE else min(2816, max(768, math.ceil(math.sqrt(AREA[z] / .86) * full * (.36 if z in ("r1", "r2", "r3") or z.startswith("crm") else 1) / 128) * 128))) if MAIN else full      # noqa: E731  교실은 작아서 그림도 작게
 NOBAKE, PROBE = "nobake" in A[4:], "probe" in A[4:]      # probe: 안 보이거나 빛이 전혀 안 닿는 면을 찾아 keep.npy 로 저장
 PAT = json.loads((Path(__file__).parent / "viewer/assets/tex/patterns.json").read_text(encoding="utf-8"))
 DATA = json.loads((OUT / "school.json").read_text(encoding="utf-8"))
-UNLIT = {"emit", "glass", "clear", "milk"}
+UNLIT = {"emit", "glass", "clear", "milk", "mir"}
 FIT = {"img", "paper", "poster"}                  # 판 하나에 그림 한 장이 꽉 차는 종류
 T0 = time.time()
 dg = bpy.context.evaluated_depsgraph_get()
@@ -430,7 +430,7 @@ def glb(path, nodes):
                   "TEXCOORD_0": acc(t0.astype("<f4"), 5126, "VEC2", 34962),
                   "COLOR_0": acc(np.round(np.concatenate([rgb, np.ones((len(rgb), 1))], 1) * 65535).astype("<u2"), 5123, "VEC4", 34962, True),
                   "TEXCOORD_1": acc(np.round(np.clip(t1, 0, 1) * 65535).astype("<u2"), 5123, "VEC2", 34962, True)}
-            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss", "m_floor", "h_floor", "h_floorc", "plank", "c_floor", "e_floor"):
+            if split(m)[0] in ("glass", "metal", "granite", "floor", "dark", "stair", "stone", "clear", "marble", "travert", "brushed", "gloss", "m_floor", "h_floor", "h_floorc", "plank", "c_floor", "e_floor", "mir", "bleach", "beigev", "svinyl"):
                 at["NORMAL"] = acc(nrm.astype("<f4"), 5126, "VEC3", 34962)
             big = len(pos) > 65535
             pr.append({"attributes": at, "material": mats[m],
@@ -584,6 +584,7 @@ try:
     for d in pr.devices:
         d.use = d.type == "CUDA" or (d.type == "CPU" and bool(os.environ.get("BAKEHYB")))     # BAKEHYB=1: 그래픽카드를 다른 프로그램과 나눠 쓸 때 CPU 도 함께
     if os.environ.get("BAKEHYB"): sc.render.threads_mode = "FIXED"; sc.render.threads = 9
+    if os.environ.get("BAKETHR"): sc.render.threads_mode = "FIXED"; sc.render.threads = int(os.environ["BAKETHR"])
     sc.cycles.device = "CPU" if os.environ.get("BAKECPU") else "GPU"
 except Exception as e:                              # noqa: BLE001
     print("GPU 없음, CPU 로 계산", e)
