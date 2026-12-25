@@ -7,7 +7,7 @@ rm -rf $R/docs && cp -r viewer $R/docs && touch $R/docs/.nojekyll
 # 학교 구조 탭(방 배치 자료)은 공개본에 넣지 않는다: 사용자가 공개해도 된다고 하면 이 세 줄을 뺀다
 rm -f $R/docs/assets/school/struct.json $R/docs/plan.js $R/docs/plan3d.js $R/docs/nav.js
 sed -i '/data-tab="plan"/d; /id="plan"/d' $R/docs/index.html
-if grep -rqE "D[1-4]_[A-Z]|LeeDoHye|gmail" $R/docs --include=*.js --include=*.json --include=*.html --include=*.glb; then echo "공개하면 안 되는 이름이 남아 있음"; grep -rlE "D[1-4]_[A-Z]|LeeDoHye|gmail" $R/docs | head; exit 1; fi
+if grep -rqE "D[1-4]_[A-Z]|$USERNAME|gmail" $R/docs --include=*.js --include=*.json --include=*.html --include=*.glb; then echo "공개하면 안 되는 이름이 남아 있음"; grep -rlE "D[1-4]_[A-Z]|$USERNAME|gmail" $R/docs | head; exit 1; fi
 mkdir -p $R/models/school $R/scripts/spaces $R/scripts/school
 for z in lobby hall corr2 aud c31 c32 c33 study; do cp out_school/$z.glb $R/models/school/; done
 rm -f $R/scripts/building.py $R/scripts/build_building.py $R/scripts/bake_building.sh $R/scripts/walk_test.py $R/scripts/queue.sh
