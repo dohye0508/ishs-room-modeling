@@ -239,11 +239,12 @@ img { display: block; }
 
 .chips { flex: none; display: flex; gap: 6px; justify-content: center; flex-wrap: wrap; }
 .chips[hidden] { display: none; }
-.chips .place { display: flex; align-items: center; gap: 6px; }
+.chips .place { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.chips .chip { flex: none; white-space: nowrap; }
 .chips .place b { flex: none; margin: 0 6px 0 10px; font-size: 13.5px; }
 @media (max-width: 900px) {                       /* one line per building, swiped sideways */
   .chips { flex-direction: column; flex-wrap: nowrap; align-items: stretch; margin: 0 calc(-1 * var(--pad)); }
-  .chips .place { overflow-x: auto; scrollbar-width: none; padding: 0 var(--pad); }
+  .chips .place { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; scrollbar-width: none; padding: 0 var(--pad); }
   .chips .place b { margin-left: 0; }
   .chips .chip { flex: none; }
 }
@@ -372,6 +373,7 @@ img { display: block; }
 .hint.use:disabled { cursor: default; opacity: .75 !important; }
 .hint.load { color: #fff; font-weight: 600; left: 50%; top: 14px; bottom: auto; transform: translateX(-50%); display: block; opacity: 1 !important; }
 .hint.guess { color: #fff; font-weight: 600; left: 50%; top: 14px; bottom: auto; transform: translateX(-50%); display: block; opacity: 1 !important; }
+.hint.load:not([style*="none"]) ~ .hint.guess { top: 50px; }
 .stick.hop { left: auto; right: 22px; width: 68px; height: 68px; border-radius: 50%; color: #fff; font: inherit; font-size: 13px; padding: 0; }
 .strip[hidden] { display: none; }
 
