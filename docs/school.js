@@ -339,21 +339,21 @@ export function createSchoolWalk(host, base, options) {
       }
       capture(zone);
       done += 1; pending = queue.length;
-      progress.textContent = "불러오는 중… " + done + "/" + total;
+      progress.textContent = "불러오는 중 " + Math.round(100 * done / total) + "%";
       if (done === 1) {
         loaded = true;
         canvas.classList.add("ready");
         if (opts.onReady) opts.onReady();
       }
     }
+    progress.remove();
     for (const z of Object.values(zones)) {                     // again, now that neighbouring zones are there, one per frame
       capture(z);
       if (!opts.steady) await new Promise((ok) => setTimeout(ok, 30));
       if (!alive) return;
     }
-    progress.remove();
   }
-  load().catch((err) => { console.error("school failed to load", err); progress.textContent = "불러오지 못했습니다. 새로고침해 주세요."; });
+  load().catch((err) => { console.error("school failed to load", err); progress.textContent = "불러오지 못했습니다. 새로고침해 주세요."; host.appendChild(progress); });
 
   canvas.addEventListener("webglcontextlost", (e) => {
     e.preventDefault();
@@ -416,6 +416,7 @@ export function createSchoolWalk(host, base, options) {
   prompt.addEventListener("click", () => { useDoor(); canvas.focus({ preventScroll: true }); });
   host.appendChild(prompt);
   let promptText = "";
+  const KEY = window.matchMedia("(pointer: coarse)").matches ? "" : "E · ";      // no keyboard on a phone
   // Rooms nobody filmed: only their size comes from the floor plan, so say so while the walker is inside.
   const guess = [], note = document.createElement("div");
   note.className = "hint guess"; const NOTE = "추정 · 영상에 안 찍혀 크기만 맞춘 곳"; note.style.display = "none"; host.appendChild(note);
@@ -433,7 +434,7 @@ export function createSchoolWalk(host, base, options) {
     }
     shake = Math.max(0, shake - dt);
     const near = loaded ? nearDoor() : null;
-    const text = !near ? "" : near.empty ? "안은 아직 없음" : near.locked ? "잠긴 문" : near.open ? "E · 문 닫기" : "E · 문 열기";
+    const text = !near ? "" : near.empty ? "안은 아직 없음" : near.locked ? "잠긴 문" : KEY + (near.open ? "문 닫기" : "문 열기");
     if (text !== promptText) { promptText = text; prompt.textContent = text; prompt.style.display = text ? "" : "none"; prompt.disabled = !!(near && near.locked); }
     const at = guess.find((b) => px() > b[0] && px() < b[3] && py() > b[1] && py() < b[4] && feet > b[2] - 0.1 && feet < b[5] + 0.3);
     const g = at ? at[6] || NOTE : null;
@@ -530,6 +531,7 @@ export function createSchoolWalk(host, base, options) {
   const MOVE_KEYS = ["KeyW", "KeyA", "KeyS", "KeyD", "ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight", "ShiftLeft", "ShiftRight", "Space", "KeyE", "KeyF"];
   let active = true;
   function onKey(e) {
+    if (e.type === "keydown" && e.target.closest && e.target.closest("button, dialog")) return;      // a focused button keeps its own Space and arrows
     if (!active || e.altKey || e.ctrlKey || e.metaKey || MOVE_KEYS.indexOf(e.code) < 0) return;
     if (e.code === "KeyE" || e.code === "KeyF") { if (e.type === "keydown" && !e.repeat) useDoor(); return; }
     if (e.type === "keydown") { keys.add(e.code); if (e.code.indexOf("Arrow") === 0 || e.code === "Space") e.preventDefault(); }

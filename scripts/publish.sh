@@ -4,9 +4,10 @@ cd "$(dirname "$0")"
 python make_spaces.py || exit 1
 R=../ishs-room-modeling
 rm -rf $R/docs && cp -r viewer $R/docs && touch $R/docs/.nojekyll
-# 학교 구조 탭(방 배치 자료)은 공개본에 넣지 않는다: 사용자가 공개해도 된다고 하면 이 세 줄을 뺀다
-rm -f $R/docs/assets/school/struct.json $R/docs/plan.js $R/docs/plan3d.js $R/docs/nav.js
-sed -i '/data-tab="plan"/d; /id="plan"/d' $R/docs/index.html
+# 학교 구조 화면(방 배치 자료)은 공개본에 넣지 않는다: 사용자가 공개해도 된다고 하면 이 줄을 뺀다
+rm -f $R/docs/assets/school/struct.json $R/docs/plan.html $R/docs/plan.css $R/docs/plan.js $R/docs/plan3d.js $R/docs/nav.js
+# 사이트에는 건물만: 예전 오브젝트 화면의 그림과 모델은 올리지 않는다(화면은 viewer_objects/ 에, 모델은 저장소 models/objects/ 에 있다)
+rm -rf $R/docs/assets/3d $R/docs/assets/obj $R/docs/assets/ref
 if grep -rqE "D[1-4]_[A-Z]|$USERNAME|gmail" $R/docs --include=*.js --include=*.json --include=*.html --include=*.glb; then echo "공개하면 안 되는 이름이 남아 있음"; grep -rlE "D[1-4]_[A-Z]|$USERNAME|gmail" $R/docs | head; exit 1; fi
 mkdir -p $R/models/school $R/scripts/spaces $R/scripts/school
 for z in lobby hall corr2 aud c31 c32 c33 study; do cp out_school/$z.glb $R/models/school/; done
