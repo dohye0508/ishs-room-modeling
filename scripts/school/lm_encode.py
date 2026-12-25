@@ -50,7 +50,7 @@ def thin(L, raw, m, isl):
     return n
 
 
-GAIN = {"c2r": .56, "c1l": .54, "c1r": .58}
+GAIN = {"c2r": .56, "c1l": .54, "c1r": .58, "c3f": .42}
 BASE = .54 if sys.argv[1] == 'out_main' else .94      # 본관은 등이 밝아 자주동 로비와 같은 밝기로 낮춘다 (구역마다 다르면 이음매가 보인다)
 for z in zones:
     a = np.load(D / f"{z}.npy")

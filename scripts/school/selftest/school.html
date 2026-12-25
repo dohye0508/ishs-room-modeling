@@ -10,7 +10,7 @@ import * as THREE from "three";
 const q = new URLSearchParams(location.search), out = document.getElementById("out");
 if (q.get("half")) { const L = THREE.TextureLoader.prototype, old = L.load; L.load = function (u, ok, p, no) { return old.call(this, u, (t) => { const i = t.image; if (i.width > 1500) { const c = document.createElement("canvas"); c.width = i.width >> 1; c.height = i.height >> 1; const g = c.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(i, 0, 0, c.width, c.height); t.image = c; i.src = ""; } ok(t); }, p, no); }; }   // 메모리가 모자랄 때 시험용
 if (q.get("zones")) { const f = window.fetch, keep = q.get("zones").split(","); window.fetch = async (u, ...r) => { const a = await f(u, ...r); if (!String(u).endsWith("/school.json")) return a; const d = await a.json(); d.zones = d.zones.filter((z) => keep.includes(z.id)); return new Response(JSON.stringify(d)); }; }   // 사진용: 필요한 구역만 읽는다
-const w = createSchoolWalk(document.getElementById("host"), "../viewer/assets/", { steady: true, sets: q.get("sets") ? q.get("sets").split(",") : undefined, mirror: q.get("mirror") !== "0", exposure: +(q.get("expo") || 0) || undefined, near: q.get("near") !== "0", lamp: +(q.get("lamp") || 0) || undefined });
+const w = createSchoolWalk(document.getElementById("host"), "../viewer/assets/", { steady: true, sets: q.get("sets") ? q.get("sets").split(",") : undefined, mirror: q.get("mirror") !== "0", exposure: +(q.get("expo") || 0) || undefined, near: q.get("near") !== "0", pane: q.get("pane") !== "0", lamp: +(q.get("lamp") || 0) || undefined });
 await new Promise((r) => { const t = setInterval(() => { if (w.loaded() && w.pending() === 0) { clearInterval(t); r(); } }, 100); });
 w.setActive(false);
 const res = [];

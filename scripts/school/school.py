@@ -321,16 +321,16 @@ def bench(a, x, face, d, w=1.5, z=0.0, col="#c39a74"):
     solid(x - w / 2, face + d * .04, z, x + w / 2, face + d * .50, z + .73)
 
 
-def stanchion(a, p, q, z=0.0):
+def stanchion(a, p, q, z=0.0, h=.92):
     """빨간 벨트 차단봉 두 개"""
     for x, y in (p, q):
         cyl(a, "st_base", .16, .025, (x, y, z), "Z", col="#1d1e20", fillet=.008, **PL)
-        cyl(a, "st_post", .028, .92, (x, y, z + .02), "Z", col="#1d1e20", **PL)
-        cyl(a, "st_cap", .04, .03, (x, y, z + .92), "Z", col="#2a2b2e", **PL)
+        cyl(a, "st_post", .028, h, (x, y, z + .02), "Z", col="#1d1e20", **PL)
+        cyl(a, "st_cap", .04, .03, (x, y, z + h), "Z", col="#2a2b2e", **PL)
     if abs(p[0] - q[0]) > abs(p[1] - q[1]):
-        bx(a, "belt", p[0], q[0], p[1] - .004, p[1] + .004, z + .84, z + .89, "fabric", "#c3222c")
+        bx(a, "belt", p[0], q[0], p[1] - .004, p[1] + .004, z + h - .08, z + h - .03, "fabric", "#c3222c")
     else:
-        bx(a, "belt", p[0] - .004, p[0] + .004, p[1], q[1], z + .84, z + .89, "fabric", "#c3222c")
+        bx(a, "belt", p[0] - .004, p[0] + .004, p[1], q[1], z + h - .08, z + h - .03, "fabric", "#c3222c")
     solid(min(p[0], q[0]) - .05, min(p[1], q[1]) - .05, z, max(p[0], q[0]) + .05, max(p[1], q[1]) + .05, z + .95)
 
 
@@ -567,7 +567,7 @@ def office(s, c, p):
     for args in (("y", .012, -10.33, Y - .1), ("y", XA_ - .024, -10.33, Y - .1)): sheet(s, "skirt_w", args[0], args[1], .012, args[2], args[3], 0, .08, (), "mwood", SK)
     for x, d in ((XB_ + .012, 1), (XP - .024, 1)): sheet(s, "skirt_w", "y", x, .012, -10.33, Y - .78, 0, .08, [(D0, D1, -.05, .2)] if x > 6 else (), "mwood", SK)
     # 서쪽 방: 붉은 탁자, 의자, 바퀴 책상
-    bx(p, "conf", 1.47, 2.78, -8.70, -6.98, .68, .72, "mwood", "#6d2a22"); bx(p, "conf_b", 1.50, 1.54, -8.62, -7.06, 0, .68, "mwood", "#54211c"); bx(p, "conf_b", 2.71, 2.75, -8.62, -7.06, 0, .68, "mwood", "#54211c"); bx(p, "conf_m", 1.54, 2.71, -7.86, -7.82, .1, .68, "mwood", "#54211c"); solid(1.47, -8.7, 0, 2.78, -6.98, .72)
+    bx(p, "conf", 1.47, 2.78, -8.70, -6.98, .68, .72, "mwood", "#4c2a22"); bx(p, "conf_b", 1.50, 1.54, -8.62, -7.06, 0, .68, "mwood", "#3a211b"); bx(p, "conf_b", 2.71, 2.75, -8.62, -7.06, 0, .68, "mwood", "#3a211b"); bx(p, "conf_m", 1.54, 2.71, -7.86, -7.82, .1, .68, "mwood", "#3a211b"); solid(1.47, -8.7, 0, 2.78, -6.98, .72)
     for x, y, rz in ((1.18, -7.25, 82), (1.16, -8.02, 95), (1.02, -8.85, 100), (3.02, -7.42, -80)): mesh_chair(p, x, y, rz)
     roll_desk(2.68, -6.24, 180, .95, .45, .70, True); roll_desk(4.36, -9.3, 90, 1.15, .45, .70); bx(p, "desk_box", 4.24, 4.58, -9.86, -9.52, .73, 1.0, "mwood", "#8f7b6d", sol=True)
     for y in (-7.72, -8.28): shell_chair(p, 4.26, y, 90 + (y < -8) * 4, "#22272f", pad="#20304a")
@@ -708,22 +708,22 @@ def stairs():
     TOPZ = 7.0      # 그 위와 3층으로 오르는 계단은 d_link.py(z_link)가 잇는다
     # 서쪽 외벽
     wall(s, "y", (X0 - .2, X0), (YS - .15, YE), (0, H1), [(-2.15, -.45, 1.04, 2.69)], pos=SW)
-    wall(s, "y", (X0 - .2, X0), (YE, YN + .2), (-.1, TOPZ), pos=WHITE, skirt=(False, False))
+    wall(s, "y", (X0 - .2, X0), (YE, YN + .2), (-3.1, TOPZ), pos=WHITE, skirt=(False, False))
     wall(s, "y", (X0 - .2, X0), (YS - .15, YE), (F2, F2 + H2), [(-2.15, -.45, F2 + 1.04, F2 + 2.4)], pos=SW)
     alu_window(p, "y", X0 - .13, 1, -2.15, -.45, 1.04, 2.69, 2, split=.5)
     alu_window(p, "y", X0 - .13, 1, -2.15, -.45, F2 + 1.04, F2 + 2.4, 2, split=.45)
     # 북쪽 외벽: 작은 창 2, 긴 창
     small = [(-15.95, -15.4, 1.5, 2.75), (-14.9, -14.35, 1.5, 2.75)]
     ribbon = (-16.0, -10.3, 4.45, 5.62)
-    wall(s, "x", (YN, YN + .2), (X0 - .2, XC + .15), (-1.6, TOPZ), small + [ribbon], neg=WHITE, skirt=(False, False))
+    wall(s, "x", (YN, YN + .2), (X0 - .2, XC + .15), (-3.1, TOPZ), small + [ribbon], neg=WHITE, skirt=(False, False))
     for u0, u1, z0, z1 in small:
         alu_window(p, "x", YN + .13, -1, u0, u1, z0, z1, 1, split=.8, sill=False)
         solid(u0, YN, z0, u1, YN + .2, z1)
     glazing(p, "x", YN + .13, [-15.97, -14.55, -13.15, -11.75, -10.33], 4.45, 5.62, (4.95,), t=.06, col="#c5c9cd", glass="#4a3f3c")
     bx(p, "sill", -16.0, -10.3, YN - .02, YN + .12, 4.42, 4.45, "plain", "#2c2b2c")
     # 동쪽 벽 (아래: 지하로 내려가는 쪽, 위: 세 번째 계단)
-    wall(s, "y", (XC, XC + .15), (.15, YN + .2), (-1.6, TOPZ), neg=WHITE, skirt=(False, False))
-    bx(s, "skirt", XC - SKIRT, XC, 0, YE, 0, .09, "plain", BLACK)
+    wall(s, "y", (XC, XC + .15), (.15, YN + .2), (-1.75, TOPZ), neg=WHITE, skirt=(False, False))
+    bx(s, "skirt", XC - SKIRT, XC, 0, 1.2, 0, .09, "plain", BLACK)
     # 가운데 덩어리(승강기 통로)
     ev = (-12.9, -11.85)
     for z0, h in ((0, H1), (F2, H2)):
@@ -732,8 +732,8 @@ def stairs():
     bx(s, "corebeam", XA, XB, YE, YE + .15, H1, F2, "paint", WHITE)
     bx(s, "corebeam", XA, XB, YE, YE + .15, F2 + H2, TOPZ, "paint", WHITE)
     bx(s, "core_w", XA, XA + .1, YE + .15, YC - .1, -.1, TOPZ, "paint", WHITE)
-    bx(s, "core_n", XA, XB, YC - .1, YC, -1.6, TOPZ, "paint", WHITE); bx(s, "core_s", XA, XB, YE, YE + .15, -1.6, 0, "paint", WHITE)
-    bx(s, "core_e", XB - .1, XB, YE + .15, YC - .1, -1.6, TOPZ, "paint", WHITE)
+    bx(s, "core_n", XA, XB, YC - .1, YC, -1.75, TOPZ, "paint", WHITE); bx(s, "core_s", XA, XB, YE, YE + .15, -1.6, 0, "paint", WHITE)
+    bx(s, "core_e", XB - .1, XB, YE + .15, YC - .1, -1.75, TOPZ, "paint", WHITE)
     solid(XA, YE, -1.6, XB, YC, TOPZ)
     # 계단 1: +Y
     flight(s, "y", X0, XA, YE, 0, 10, 1, .30)
@@ -773,16 +773,34 @@ def stairs():
     bx(s, "drop2", X0, XA, .62, .754, F2 + H2 + .006, TOPZ, "paint", WHITE)
     # 위 두 참의 등(모양은 d_link.py 에 있고 여기서는 빛만)
     sk.lamp("Up", ((X0 + XA) / 2, 4.7, 9.10), 45); sk.lamp("Up", ((XB + XC) / 2, 4.6, 10.3), 80)
-    # 지하로 내려가는 계단 (줄로 막음)
-    flight(s, "y", XB, XC, YE + 2.1, -1.2, 8, -1, .30, nose=False)
-    floor(s, [(XB, YE + 2.05), (XC, YE + 2.05), (XC, YN), (XB, YN)], -1.2, .2)
-    patch(s, XB, XC, YE - .02, YE + .02)
-    rail(p, [(XC - o, YE - .2, hr), (XC - o, YE + .05, hr), (XC - o, YE + 2.1, hr - 1.2)])
-    slab_poly(s, "dskirt", "y", XC - SKIRT, SKIRT, [(YE, .09), (YE + 2.1, -1.11), (YE + 2.1, -1.4), (YE, -.2)], None, BLACK)
-    tactile(s, XB + .3, XC - .3, .05, .35)
-    q = root("Rope1"); stanchion(q, (XB + .2, YE - .06), (XC - .2, YE - .06)); solid(XB, YE - .1, 0, XC, YE, 2.2)
+    # 지하로 내려가는 계단 (줄로 막음). v01 356~372: 첫 단 y 1.2, 열 단 내려가 -1.5 참, 참에서 서쪽으로 꺾어 더 내려간다(꺾인 뒤는 안 찍혀 추정)
+    Q0, Q1, QZ, QW = 1.2, 3.9, -1.5, 4.05
+    floor(s, [(XB, YE - .02), (XC, YE - .02), (XC, Q0), (XB, Q0)], 0, .2); solid(XB, YE - .1, -.2, XC, Q0, 0)
+    flight(s, "y", XB, XC, Q1, QZ, 10, -1, .30)
+    floor(s, [(XB, Q1 - .02), (XC, Q1 - .02), (XC, YN), (XB, YN)], QZ, .2)
+    flight(s, "x", QW, YN, XA, 2 * QZ, 10, 1, TR); floor(s, [(X0, QW), (XA + .02, QW), (XA + .02, YN), (X0, YN)], 2 * QZ, .2)
+    slab_poly(s, "core_low", "x", YC, QW - YC, [(X0, 2 * QZ - .1), (XB, 2 * QZ - .1), (XB, 2.80), (XA, 1.31), (X0, 1.31)], "paint", WHITE)
+    patch(s, XB, XC, YE - .28, YE - .02)
+    bx(s, "low_ledge", XB - .4, XC, YN - .03, YN, -.25, -.17, "plain", "#1c1d1f")
+    for x, d in ((XC, -1), (XB, 1)):
+        slab_poly(s, "dskirt", "y", min(x, x + d * SKIRT), SKIRT, [(YE + .02 if d > 0 else Q0, .09), (Q0, .09), (Q1, QZ + .24), (Q1, QZ - .1), (Q0, -.2), (YE + .02 if d > 0 else Q0, -.05)] if d > 0 else [(Q0, .09), (Q1, QZ + .24), (Q1, QZ - .1), (Q0, -.2)], "plain", BLACK)
+        bx(s, "skirt", min(x, x + d * SKIRT), max(x, x + d * SKIRT), Q1, YN if d < 0 else QW, QZ, QZ + .09, "plain", BLACK)
+    bx(s, "skirt", XB, XC, YN - SKIRT, YN, QZ, QZ + .09, "plain", BLACK)
+    H_ = QZ + hr; dn = [(Q0 - .14, .60), (Q0 - .02, .62), (Q0 + .28, .69), (Q1 + .05, H_)]
+    rail(p, [(XC - o, y, z) for y, z in dn] + [(XC - o, YN - o, H_), (XB + .05, YN - o, H_), (XB - 6 * TR, YN - o, H_ - .9)])
+    rail(p, [(XB + o, y, z) for y, z in dn])
+    for x in (XC - o, XB + o): tube(p, "tape", (x, Q0 + .05, .637), (x, Q0 + .22, .677), .0235, col="#3b78c0", **PL)
+    tactile(s, XB + .25, XC - .27, .72, 1.02)
+    tactile(s, XB + .60, XC - .10, Q1 + .10, Q1 + .40, QZ); tactile(s, XB + .30, XB + .60, Q1 + .10, YN - .2, QZ)
+    q = root("Rope1"); stanchion(q, (-10.51, 1.08), (-9.69, 1.08), h=.78); solid(XB, 1.0, 0, XC, Q0, 2.2)
+    for x, y in ((-9.02, 5.32), (-9.05, 5.02)): cyl(q, "st_base", .16, .025, (x, y, QZ), "Z", col="#1d1e20", **PL); cyl(q, "st_post", .028, .78, (x, y, QZ + .02), "Z", col="#1d1e20", **PL)
+    bx(p, "em", XC - .03, XC, 4.95, 5.05, -1.04, -.86, None, "#fdfdfa", emit=1.0, fin="PLASTIC")
+    # 벽 스위치 셋(v01 363·375·402)
+    bx(p, "sw", XC - .010, XC, .81, .89, 1.10, 1.22, "plain", "#ecece7"); bx(p, "sw_b", XC - .013, XC - .010, .83, .87, 1.12, 1.20, "plain", "#f7f7f3")
+    bx(p, "sw", -11.40, -11.32, YS, YS + .012, 1.12, 1.24, "plain", "#ecece7"); bx(p, "sw_b", -11.38, -11.34, YS + .012, YS + .015, 1.14, 1.22, "plain", "#f7f7f3")
+    bx(p, "sw", X0, X0 + .014, .21, .29, 1.11, 1.23, "plain", "#ecece7"); bx(p, "sw_b", X0 + .014, X0 + .017, .23, .27, 1.13, 1.21, "plain", "#f7f7f3")
     probes(X0 + .2, XA - .2, .9, 5.5, 1.6, .8); probes(XA, XB, 3.6, 5.5, 2.4, .8); probes(XB + .2, XC - .2, .9, 5.5, 3.6, .8)
-    probes(XB + .2, XC - .2, .9, 2.4, .0, .8, (.3, 1.2))
+    probes(XB + .2, XC - .2, .8, 1.1, .0, .8, (.3, 1.2)); probes(XB + .2, XC - .2, 4.1, 5.4, QZ, .8, (.3, 1.2)); probes(XA + 1, XB - .2, 4.3, 5.4, -2.0, .8, (.9, 1.6))
     # 2층 승강기 홀
     h = root("Hall2")
     floor(h, [(X0 - .1, YS - .15), (-8.2, YS - .15), (-8.2, .1), (XC, .1), (XC, Y3 - .02), (XB, Y3 - .02), (XB, YE + .1), (XA, YE + .1), (XA, YE),

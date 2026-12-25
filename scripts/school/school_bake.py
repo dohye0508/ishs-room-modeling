@@ -450,6 +450,17 @@ def glb(path, nodes):
     return tri, len(js["materials"]), path.stat().st_size // 1024
 
 
+SOFT = ("heap", "coat", "sleeve", "drape", "gbag", "curtain", "beanbag")          # 천·옷: 면이 각져 보이지 않게 꼭짓점 법선으로 빛을 계산한다
+
+
+def softn(o):
+    if not o.name.startswith(SOFT): return None
+    N = np.zeros_like(o.co)
+    for ts in o.tris:
+        for a, b, c in ts: n = np.cross(o.co[b] - o.co[a], o.co[c] - o.co[a]); N[a] += n; N[b] += n; N[c] += n
+    return N / np.maximum(np.linalg.norm(N, axis=1, keepdims=True), 1e-12)
+
+
 # ---- 5. 구역마다: 배치 -> GLB -> 조명 계산용 메시
 bake = []
 allz = sorted({o.zone for o in objs})
@@ -465,13 +476,14 @@ for z in allz:
     for s in isl:
         for i in s.faces:
             of[(id(s.o), i)] = s
-    nodes, lit, unl = {}, ([], [], []), ([], [])
+    nodes, lit, unl = {}, ([], [], [], []), ([], [])
     for o in zo:
         rnd = rng.uniform(0, 1, 2)
         loc = tuple(hinge[o.leaf][1]["hinge"]) if o.leaf else (0, 0, 0)
         key = o.leaf or "static"
         bag = nodes.setdefault(key, (loc, {}))[1].setdefault(group(o.mat), [[], [], [], [], []])
         unlit = split(o.mat)[0] in UNLIT or split(o.mat)[:2] == ("img", "exit")
+        sn = softn(o)
         for i, (ts, n, ar, poly, _) in enumerate(o.faces):
             ids = np.array(ts).ravel()
             p = o.co[ids]
@@ -486,7 +498,7 @@ for z in allz:
                 t1 = np.stack([(s.x + np.clip(fu, 0, 1) * s.px) / RES, (s.y + np.clip(fv, 0, 1) * s.py) / RES], 1)
             bag[0].append(p - loc); bag[1].append(np.tile(n, (len(ids), 1))); bag[2].append(uv0(o, ts, n, rnd)); bag[3].append(t1); bag[4].append(np.tile(tint(o.mat), (len(ids), 1)))
             if s is not None and s.c is None:
-                lit[0].append(p); lit[1].append(t1); lit[2].append((o.mat, len(ts)))
+                lit[0].append(p); lit[1].append(t1); lit[2].append((o.mat, len(ts))); lit[3].append(np.zeros((len(ids), 3)) if sn is None else np.where((sn[ids] @ n > .5)[:, None], sn[ids], n))
             else:
                 unl[0].append(p); unl[1].append((o.mat, len(ts)))
     if z in zones and not PROBE:
@@ -538,7 +550,7 @@ def flat(name):
     return m
 
 
-def mesh(name, pts, info, uv=None):
+def mesh(name, pts, info, uv=None, nrm=None):
     co = np.concatenate(pts); n = len(co)
     me = bpy.data.meshes.new(name)
     me.vertices.add(n); me.vertices.foreach_set("co", co.astype(np.float32).ravel())
@@ -553,13 +565,14 @@ def mesh(name, pts, info, uv=None):
     if uv is not None:
         l = me.uv_layers.new(name="lm"); l.data.foreach_set("uv", np.concatenate(uv).astype(np.float32).ravel())
     me.update(calc_edges=True)
+    if nrm and any(v.any() for v in nrm): me.polygons.foreach_set("use_smooth", np.ones(n // 3, bool)); me.normals_split_custom_set(np.concatenate(nrm).tolist())
     ob = bpy.data.objects.new(name, me); bpy.context.scene.collection.objects.link(ob)
     return ob
 
 
 obs = {}
 for z, lit, unl, _ in bake:
-    obs[z] = mesh("lit_" + z, lit[0], lit[2], lit[1])
+    obs[z] = mesh("lit_" + z, lit[0], lit[2], lit[1], lit[3])
     solid = [(p, i) for p, i in zip(*unl) if split(i[0])[0] != "clear"]
     if solid:
         mesh("unlit_" + z, [p for p, _ in solid], [i for _, i in solid])
